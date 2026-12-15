@@ -218,10 +218,16 @@
             settings:controller="com.android.settings.display.DisplayWhiteBalancePreferenceController"/>
 
         <ListPreference
-            android:key="display_refresh_rate_limit"
-            android:title="@string/zo_display_refresh_rate_limit"
+            android:key="min_refresh_rate"
+            android:title="@string/min_refresh_rate_title"
             android:persistent="false"
-            settings:controller="com.android.settings.display.DisplayRefreshRateLimitController"/>
+            settings:controller="com.android.settings.display.MinRefreshRatePreferenceController"/>
+
+        <ListPreference
+            android:key="max_refresh_rate"
+            android:title="@string/max_refresh_rate_title"
+            android:persistent="false"
+            settings:controller="com.android.settings.display.MaxRefreshRatePreferenceController"/>
 
         <Preference
             android:key="zo_app_refresh_rate"
