@@ -129,6 +129,7 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -1170,15 +1171,35 @@ private fun GenericDeviceSilhouette(
                 center = Offset(26.dp.toPx(), 15.dp.toPx()),
                 style = Stroke(width = 1.2.dp.toPx()),
             )
-            // Crisp geometric "Z" emblem in lower center
-            val left = size.width * 0.32f
-            val right = size.width * 0.68f
-            val top = size.height * 0.56f
-            val bottom = size.height * 0.78f
-            val zStroke = 2.2.dp.toPx()
-            drawLine(strokeColor, Offset(left, top), Offset(right, top), zStroke, StrokeCap.Round)
-            drawLine(strokeColor, Offset(right, top), Offset(left, bottom), zStroke, StrokeCap.Round)
-            drawLine(strokeColor, Offset(left, bottom), Offset(right, bottom), zStroke, StrokeCap.Round)
+            // Iconic slashed-'0' ZeroOne emblem in lower center (matching '0ne' identity)
+            val cx = size.width * 0.50f
+            val cy = size.height * 0.67f
+            val rx = size.width * 0.145f
+            val hh = size.height * 0.14f
+            val ringStroke = 2.6.dp.toPx()
+            val slashStroke = 2.4.dp.toPx()
+            // Upper-left half-arc + vertical stem of '0'
+            val pathUl = androidx.compose.ui.graphics.Path().apply {
+                moveTo(cx + rx * 0.55f, cy - hh + rx * 0.12f)
+                cubicTo(cx + rx * 0.15f, cy - hh - rx * 0.08f, cx - rx, cy - hh + rx * 0.15f, cx - rx, cy - hh + rx)
+                lineTo(cx - rx, cy + hh * 0.18f)
+            }
+            // Lower-right vertical stem + half-arc of '0'
+            val pathLr = androidx.compose.ui.graphics.Path().apply {
+                moveTo(cx + rx, cy - hh * 0.18f)
+                lineTo(cx + rx, cy + hh - rx)
+                cubicTo(cx + rx, cy + hh - rx * 0.15f, cx - rx * 0.15f, cy + hh + rx * 0.08f, cx - rx * 0.55f, cy + hh - rx * 0.12f)
+            }
+            drawPath(pathUl, color = strokeColor, style = Stroke(width = ringStroke, cap = StrokeCap.Butt))
+            drawPath(pathLr, color = strokeColor, style = Stroke(width = ringStroke, cap = StrokeCap.Butt))
+            // Diagonal slash cutting cleanly through center
+            drawLine(
+                color = strokeColor,
+                start = Offset(cx - rx * 1.42f, cy + hh * 0.92f),
+                end = Offset(cx + rx * 1.42f, cy - hh * 0.92f),
+                strokeWidth = slashStroke,
+                cap = StrokeCap.Butt,
+            )
         }
     }
 }
@@ -1222,10 +1243,10 @@ private fun ZeroOneHubJoinedCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
+                    painter = painterResource(R.drawable.ic_zeroone_mark),
                     contentDescription = null,
                     tint = colors.onPrimary,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(21.dp),
                 )
             }
             Spacer(Modifier.width(14.dp))
