@@ -44,6 +44,7 @@ data class LiveHomepageItem(
 /** Reactive bridge between [TopLevelSettings]'s live PreferenceScreen and the Compose Bento home. */
 class HomepageBentoState {
     val items = mutableStateOf<List<LiveHomepageItem>>(emptyList())
+    val layoutSheetTrigger = mutableStateOf(0)
     var onItemClick: (String) -> Unit = {}
 }
 
@@ -149,37 +150,41 @@ object ZeroOneHomepageEnhancer {
                 )
             }
 
-            val hubButtonSize = dp(48)
-            val badgeStyle = CookieBadgeDrawable.readStyleMode(activity).let {
-                if (it == CookieBadgeDrawable.STYLE_NONE) CookieBadgeDrawable.STYLE_CIRCLE else it
-            }
-            val hubButton = ImageButton(activity).apply {
-                contentDescription = activity.getString(R.string.zeroone_home_hub_cd)
+            val layoutButtonSize = dp(44)
+            val layoutButton = ImageButton(activity).apply {
+                contentDescription = activity.getString(R.string.zeroone_home_sheet_title)
                 background = CookieBadgeDrawable(
                     fillColor = ContextCompat.getColor(
                         activity,
-                        ThemeR.color.settingslib_materialColorPrimary,
+                        ThemeR.color.settingslib_materialColorSurfaceContainerHigh,
                     ),
                     lobes = 8,
-                    styleMode = badgeStyle,
+                    styleMode = CookieBadgeDrawable.STYLE_CIRCLE,
                 )
-                setImageResource(R.drawable.ic_zeroone_hub_foreground)
+                setImageResource(R.drawable.ic_zeroone_tune)
                 imageTintList = ColorStateList.valueOf(
                     ContextCompat.getColor(
                         activity,
-                        ThemeR.color.settingslib_materialColorOnPrimary,
+                        ThemeR.color.settingslib_materialColorOnSurface,
                     ),
                 )
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
-                setPadding(dp(12), dp(12), dp(12), dp(12))
-                layoutParams = LinearLayout.LayoutParams(hubButtonSize, hubButtonSize)
+                setPadding(dp(11), dp(11), dp(11), dp(11))
+                layoutParams = LinearLayout.LayoutParams(layoutButtonSize, layoutButtonSize)
                 setOnClickListener {
-                    runCatching { activity.startActivity(ZeroOneHubLink.intent(null)) }
+                    val container = activity.findViewById<LinearLayout>(R.id.homepage_container)
+                    val compose = container?.findViewWithTag<View>(TAG_BENTO_DASHBOARD)
+                    val bentoState = compose?.getTag(R.id.zeroone_tag_bento_state) as? HomepageBentoState
+                    if (bentoState != null) {
+                        bentoState.layoutSheetTrigger.value += 1
+                    } else {
+                        runCatching { activity.startActivity(ZeroOneHubLink.intent("settings_style")) }
+                    }
                 }
             }
 
             headerRow.addView(titleView)
-            headerRow.addView(hubButton)
+            headerRow.addView(layoutButton)
             appBarContainer.addView(headerRow, 0)
         }
 

@@ -43,7 +43,7 @@
     <string name="zeroone_home_up_to_date">Up to date</string>
     <string name="zeroone_home_patch">Patch %1$s</string>
     <string name="zeroone_home_hub_title" translatable="false">ZeroOne Hub</string>
-    <string name="zeroone_home_hub_summary">Boot animation, Play Integrity, animations</string>
+    <string name="zeroone_home_hub_summary">System look, Play Integrity, boot animation</string>
     <string name="zeroone_home_hub_cd">Open ZeroOne Hub</string>
     <string name="zeroone_home_more_settings">More settings</string>
     <string name="zeroone_cat_display_style">Display &amp; style</string>
@@ -116,4 +116,35 @@
     <string name="zeroone_home_open_icon_packs_summary">Change system, Settings &amp; status bar icons</string>
     <string name="zeroone_home_reset_layout">Reset</string>
     <string name="zeroone_home_done">Done</string>
+
+    <!-- Settings homepage v2 Bento + Categorized sections + Layout sheet -->
+    <string name="zeroone_home_status_up_to_date">System up to date</string>
+    <string name="zeroone_home_status_patch">Security patch %1$s</string>
+    <string name="zeroone_home_bento_network">Network</string>
+    <string name="zeroone_home_bento_battery">Battery</string>
+    <string name="zeroone_home_bento_storage">Storage</string>
+    <string name="zeroone_home_bento_display">Display</string>
+    <string name="zeroone_home_network_wifi">Wi-Fi</string>
+    <string name="zeroone_home_network_mobile_on">Mobile data on</string>
+    <string name="zeroone_home_network_offline">Offline</string>
+    <string name="zeroone_home_network_tap">Internet, SIMs, hotspot</string>
+    <string name="zeroone_home_battery_charging">Charging</string>
+    <string name="zeroone_home_battery_discharging">On battery</string>
+    <string name="zeroone_home_storage_pct_used">%1$d%% used</string>
+    <string name="zeroone_home_storage_free">%1$s free</string>
+    <string name="zeroone_home_display_dark">Dark</string>
+    <string name="zeroone_home_display_light">Light</string>
+    <string name="zeroone_home_display_sub">%1$d Hz · Brightness</string>
+    <string name="zeroone_home_sec_device">Device</string>
+    <string name="zeroone_home_sec_personal">Personal</string>
+    <string name="zeroone_home_sec_privacy">Privacy &amp; security</string>
+    <string name="zeroone_home_sec_system">System</string>
+    <string name="zeroone_home_sec_other">More</string>
+    <string name="zeroone_home_sheet_title">Settings layout</string>
+    <string name="zeroone_home_sheet_columns">Columns</string>
+    <string name="zeroone_home_sheet_card_color">Card colour</string>
+    <string name="zeroone_home_sheet_icon_shape">Icon shape</string>
+    <string name="zeroone_home_icon_cookie">Cookie</string>
+    <string name="zeroone_home_sheet_advanced">Advanced layout &amp; cards</string>
+    <string name="zeroone_home_sheet_advanced_sub">Card size, header cards, reorder &amp; icon packs</string>
 </resources>

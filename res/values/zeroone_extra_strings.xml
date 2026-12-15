@@ -548,4 +548,13 @@
     <string name="about_bento_rename_error">Enter a valid device name</string>
     <string name="about_bento_maintainer_title">Maintainer</string>
     <string name="about_bento_vendor_patch_suffix">Vendor %1$s</string>
+    <string name="about_bento_metric_patch">Patch</string>
+    <string name="about_bento_metric_kernel">Kernel</string>
+    <string name="about_bento_battery_rated">Rated capacity</string>
+    <string name="about_bento_storage_of">of %1$s</string>
+    <string name="about_bento_section_software_short">Software</string>
+    <string name="about_bento_section_more">More</string>
+    <string name="about_bento_status_title">Status</string>
+    <string name="about_bento_status_summary">SIM, IMEI, IP and MAC, uptime</string>
+    <string name="about_bento_legal_summary">Licences, regulatory labels</string>
 </resources>

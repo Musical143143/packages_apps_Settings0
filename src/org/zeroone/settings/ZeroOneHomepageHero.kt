@@ -16,6 +16,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.drawable.Drawable
 import android.hardware.display.DisplayManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
@@ -24,9 +26,11 @@ import android.os.Looper
 import android.os.StatFs
 import android.os.SystemProperties
 import android.provider.Settings
+import android.telephony.TelephonyManager
 import android.text.format.Formatter
 import android.util.TypedValue
 import android.view.Display
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -45,6 +49,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -66,14 +71,14 @@ import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DevicesOther
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.Notifications
@@ -88,31 +93,39 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -122,6 +135,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -132,20 +146,21 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.zeroone.support.expressive.ConnectedGroup
 import org.zeroone.support.expressive.ConnectedNavRow
 import org.zeroone.support.expressive.CookieIconBadge
-import org.zeroone.support.expressive.ExpressiveChip
 import org.zeroone.support.expressive.ExpressiveSwitch
 import org.zeroone.support.expressive.ExpressiveTone
 import org.zeroone.support.expressive.Haptic
 import org.zeroone.support.expressive.IconBadgeShape
 import org.zeroone.support.expressive.KEY_ICON_BADGE_SHAPE
 import org.zeroone.support.expressive.LocalIconBadgeShape
+import org.zeroone.support.expressive.TonePair
 import org.zeroone.support.expressive.ZeroOneExpressiveTheme
 import org.zeroone.support.expressive.rememberExpressiveCardShape
 import org.zeroone.support.expressive.rememberHaptic
-import org.zeroone.support.expressive.TonePair
 import org.zeroone.support.expressive.rememberTonePair
 
 private const val PROP_ZEROONE_VERSION = "ro.zeroone.version"
@@ -288,116 +303,59 @@ private data class HomeTelemetry(
     val zeroOneVersion: String,
     val androidVersion: String,
     val patchLabel: String,
+    val networkHeadline: String,
+    val networkFallbackSub: String,
     val batteryPct: Int,
     val batteryCharging: Boolean,
-    val storageUsedLabel: String,
+    val storageUsedPct: Int,
+    val storageFreeLabel: String,
+    val storageUsedFraction: Float,
     val refreshRateHz: Int,
     val isDarkMode: Boolean,
 )
 
-private data class BentoCategorySpec(
+private data class StatusBentoSpec(
     val prefKeys: List<String>,
-    val titleOverrideRes: Int? = null,
+    val labelRes: Int,
     val icon: ImageVector,
-    val themedDrawables: List<String> = emptyList(),
+    val themedDrawables: List<String>,
     val tone: ExpressiveTone,
     val lobes: Int,
-    val fallbackSummary: (Context, HomeTelemetry) -> String,
 )
 
-private val PRIMARY_CATEGORIES = listOf(
-    BentoCategorySpec(
+// The 4 flagship Live Status Bento cards (Network, Battery, Storage, Display)
+private val STATUS_BENTO_SPECS = listOf(
+    StatusBentoSpec(
         prefKeys = listOf("top_level_network"),
+        labelRes = R.string.zeroone_home_bento_network,
         icon = Icons.Rounded.Wifi,
         themedDrawables = listOf("ic_settings_wireless", "ic_network_cell", "ic_wifi_signal_4"),
         tone = ExpressiveTone.PRIMARY,
         lobes = 8,
-        fallbackSummary = { ctx, _ -> ctx.getString(R.string.network_dashboard_summary_no_mobile) },
     ),
-    BentoCategorySpec(
-        prefKeys = listOf("top_level_connected_devices"),
-        icon = Icons.Rounded.DevicesOther,
-        themedDrawables = listOf("ic_devices_other", "ic_devices_other_32dp", "ic_settings_bluetooth"),
-        tone = ExpressiveTone.TEAL,
-        lobes = 6,
-        fallbackSummary = { ctx, _ -> ctx.getString(R.string.connected_devices_dashboard_default_summary) },
-    ),
-    BentoCategorySpec(
-        prefKeys = listOf("top_level_display"),
-        titleOverrideRes = R.string.zeroone_cat_display_style,
-        icon = Icons.Rounded.Palette,
-        themedDrawables = listOf("ic_settings_display", "ic_homepage_display"),
-        tone = ExpressiveTone.TERTIARY,
-        lobes = 10,
-        fallbackSummary = { ctx, t ->
-            ctx.getString(
-                if (t.isDarkMode) R.string.zeroone_home_tile_display_dark
-                else R.string.zeroone_home_tile_display_light,
-                t.refreshRateHz,
-            )
-        },
-    ),
-    BentoCategorySpec(
-        prefKeys = listOf("top_level_sound"),
-        titleOverrideRes = R.string.zeroone_cat_sound_haptics,
-        icon = Icons.AutoMirrored.Rounded.VolumeUp,
-        themedDrawables = listOf("ic_volume_up_24dp", "ic_settings_sound", "ic_homepage_sound"),
-        tone = ExpressiveTone.CORAL,
-        lobes = 7,
-        fallbackSummary = { ctx, _ -> ctx.getString(R.string.sound_dashboard_summary) },
-    ),
-    BentoCategorySpec(
+    StatusBentoSpec(
         prefKeys = listOf("top_level_battery"),
-        titleOverrideRes = R.string.zeroone_cat_battery_perf,
+        labelRes = R.string.zeroone_home_bento_battery,
         icon = Icons.Rounded.BatteryFull,
         themedDrawables = listOf("ic_battery_status_good_24dp", "ic_settings_battery", "ic_battery_charging_full"),
         tone = ExpressiveTone.MINT,
         lobes = 9,
-        fallbackSummary = { ctx, t ->
-            if (t.batteryCharging) ctx.getString(R.string.zeroone_home_tile_battery_charging, t.batteryPct)
-            else ctx.getString(R.string.zeroone_home_tile_battery_pct, t.batteryPct)
-        },
     ),
-    BentoCategorySpec(
-        prefKeys = listOf("top_level_apps"),
-        icon = Icons.Rounded.Apps,
-        themedDrawables = listOf("ic_apps", "ic_homepage_apps"),
-        tone = ExpressiveTone.AMBER,
-        lobes = 12,
-        fallbackSummary = { ctx, _ -> ctx.getString(R.string.app_and_notification_dashboard_summary) },
-    ),
-    BentoCategorySpec(
-        prefKeys = listOf("top_level_notifications"),
-        icon = Icons.Rounded.Notifications,
-        themedDrawables = listOf("ic_notifications", "ic_homepage_notifications"),
-        tone = ExpressiveTone.TEAL,
-        lobes = 6,
-        fallbackSummary = { ctx, _ -> ctx.getString(R.string.notification_dashboard_summary) },
-    ),
-    BentoCategorySpec(
-        prefKeys = listOf("top_level_safety_center", "top_level_security", "top_level_privacy"),
-        titleOverrideRes = R.string.zeroone_cat_privacy_security,
-        icon = Icons.Rounded.Shield,
-        themedDrawables = listOf("ic_settings_security", "ic_lock", "ic_homepage_security"),
-        tone = ExpressiveTone.PRIMARY,
-        lobes = 8,
-        fallbackSummary = { ctx, _ -> ctx.getString(R.string.security_dashboard_summary) },
-    ),
-    BentoCategorySpec(
+    StatusBentoSpec(
         prefKeys = listOf("top_level_storage"),
+        labelRes = R.string.zeroone_home_bento_storage,
         icon = Icons.Rounded.Storage,
         themedDrawables = listOf("ic_storage", "ic_homepage_storage"),
-        tone = ExpressiveTone.CORAL,
+        tone = ExpressiveTone.AMBER,
         lobes = 7,
-        fallbackSummary = { _, t -> t.storageUsedLabel },
     ),
-    BentoCategorySpec(
-        prefKeys = listOf("top_level_system"),
-        icon = Icons.Rounded.Settings,
-        themedDrawables = listOf("ic_settings_system_dashboard_white", "ic_android", "ic_homepage_system_dashboard"),
+    StatusBentoSpec(
+        prefKeys = listOf("top_level_display"),
+        labelRes = R.string.zeroone_home_bento_display,
+        icon = Icons.Rounded.DarkMode,
+        themedDrawables = listOf("ic_settings_display", "ic_homepage_display"),
         tone = ExpressiveTone.TERTIARY,
         lobes = 10,
-        fallbackSummary = { ctx, _ -> ctx.getString(R.string.system_dashboard_summary) },
     ),
 )
 
@@ -446,18 +404,60 @@ private fun renderIconDrawable(drawable: Drawable, sizePx: Int): ImageBitmap? =
         bmp.asImageBitmap()
     }.getOrNull()
 
-// Keys promoted into top-level Hero / Hub cards so they are not duplicated in "More settings".
-private val PROMOTED_KEYS = setOf(
-    "top_level_zeroone_hub",
-    "top_level_about_device",
-)
+private enum class HomeSectionBucket(val labelRes: Int) {
+    DEVICE(R.string.zeroone_home_sec_device),
+    PERSONAL(R.string.zeroone_home_sec_personal),
+    PRIVACY(R.string.zeroone_home_sec_privacy),
+    SYSTEM(R.string.zeroone_home_sec_system),
+}
+
+private fun classifyHomepageItem(item: LiveHomepageItem): HomeSectionBucket {
+    val k = item.key.lowercase(Locale.US)
+    val t = item.title.lowercase(Locale.US)
+    return when {
+        k in setOf(
+            "top_level_network",
+            "top_level_connected_devices",
+            "top_level_sound",
+            "top_level_display",
+            "top_level_battery",
+            "top_level_storage",
+        ) || "bluetooth" in k || "connected" in k || "sound" in k -> HomeSectionBucket.DEVICE
+
+        k in setOf(
+            "top_level_notifications",
+            "top_level_priority_modes",
+            "top_level_wallpaper",
+            "top_level_apps",
+            "top_level_communal",
+        ) || "wallpaper" in k || "notification" in k || "mode" in k || "zen" in k ||
+            t == "modes" || "apps" in k -> HomeSectionBucket.PERSONAL
+
+        k in setOf(
+            "top_level_safety_center",
+            "top_level_security",
+            "top_level_privacy",
+            "top_level_location",
+            "top_level_emergency",
+            "top_level_passwords",
+        ) || "security" in k || "privacy" in k || "password" in k || "credential" in k ||
+            "autofill" in k || "location" in k || "emergency" in k || "safety" in t ->
+            HomeSectionBucket.PRIVACY
+
+        else -> HomeSectionBucket.SYSTEM
+    }
+}
 
 private fun resolveExtraSettingIcon(key: String, title: String, summary: String?): ImageVector {
     val k = key.lowercase(Locale.US)
     val t = title.lowercase(Locale.US)
     val s = summary.orEmpty().lowercase(Locale.US)
     return when {
+        "network" in k || "wifi" in k -> Icons.Rounded.Wifi
+        "connected" in k || "bluetooth" in k -> Icons.Rounded.DevicesOther
         "wallpaper" in k || "theme" in k || "wallpaper" in t || "style" in t -> Icons.Rounded.Palette
+        "notification" in k || "notification" in t -> Icons.Rounded.Notifications
+        "apps" in k || t == "apps" -> Icons.Rounded.Apps
         "accessibility" in k || "accessibility" in t -> Icons.Rounded.AccessibilityNew
         "location" in k || "location" in t -> Icons.Rounded.LocationOn
         "password" in k || "credential" in k || "autofill" in k || "password" in t || "passkey" in t -> Icons.Rounded.Key
@@ -467,11 +467,12 @@ private fun resolveExtraSettingIcon(key: String, title: String, summary: String?
         "backup" in k || "accounts" in k || "backup" in t || "accounts" in t -> Icons.Rounded.ManageAccounts
         "google" in k || "gms" in k || "google" in s || "account" in k -> Icons.Rounded.AccountCircle
         "security" in k || "privacy" in k || "security" in t || "privacy" in t -> Icons.Rounded.Shield
-        "system" in k || "update" in k || "ota" in k || "update" in t -> Icons.Rounded.SystemUpdate
         "display" in k || "brightness" in k -> Icons.Rounded.Brightness6
         "sound" in k || "audio" in k -> Icons.AutoMirrored.Rounded.VolumeUp
         "battery" in k -> Icons.Rounded.BatteryFull
         "storage" in k -> Icons.Rounded.Storage
+        "system" in k -> Icons.Rounded.Settings
+        "update" in k || "ota" in k || "update" in t -> Icons.Rounded.SystemUpdate
         "help" in k || "support" in k || "tip" in k || "help" in t -> Icons.AutoMirrored.Rounded.HelpOutline
         "about" in k -> Icons.Rounded.Info
         else -> Icons.Rounded.Tune
@@ -487,7 +488,47 @@ private fun formatSecurityPatchShort(): String {
     }.getOrDefault(raw)
 }
 
-private fun readHomeTelemetry(context: Context): HomeTelemetry {
+@Suppress("DEPRECATION")
+private fun readNetworkStatus(context: Context): Pair<String, String> = runCatching {
+    val cm = context.getSystemService(ConnectivityManager::class.java)
+    val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+    when {
+        caps == null -> context.getString(R.string.zeroone_home_network_offline) to
+            context.getString(R.string.zeroone_home_network_tap)
+
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ->
+            context.getString(R.string.zeroone_home_network_wifi) to
+                context.getString(R.string.zeroone_home_network_tap)
+
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> {
+            val tm = context.getSystemService(TelephonyManager::class.java)
+            val dataType = runCatching { tm?.dataNetworkType ?: TelephonyManager.NETWORK_TYPE_UNKNOWN }
+                .getOrDefault(TelephonyManager.NETWORK_TYPE_UNKNOWN)
+            val label = when (dataType) {
+                TelephonyManager.NETWORK_TYPE_NR -> "5G"
+                TelephonyManager.NETWORK_TYPE_LTE,
+                TelephonyManager.NETWORK_TYPE_IWLAN,
+                -> "4G"
+                TelephonyManager.NETWORK_TYPE_HSPAP,
+                TelephonyManager.NETWORK_TYPE_HSPA,
+                TelephonyManager.NETWORK_TYPE_HSDPA,
+                TelephonyManager.NETWORK_TYPE_HSUPA,
+                TelephonyManager.NETWORK_TYPE_UMTS,
+                -> "3G"
+                else -> "Mobile"
+            }
+            label to context.getString(R.string.zeroone_home_network_mobile_on)
+        }
+
+        else -> context.getString(R.string.zeroone_home_bento_network) to
+            context.getString(R.string.zeroone_home_network_tap)
+    }
+}.getOrElse {
+    context.getString(R.string.zeroone_home_bento_network) to
+        context.getString(R.string.zeroone_home_network_tap)
+}
+
+private fun readFastHomeTelemetry(context: Context): HomeTelemetry {
     val deviceName = Settings.Global.getString(
         context.contentResolver,
         Settings.Global.DEVICE_NAME,
@@ -495,6 +536,32 @@ private fun readHomeTelemetry(context: Context): HomeTelemetry {
 
     val zoVersion = SystemProperties.get(PROP_ZEROONE_VERSION, Build.VERSION.RELEASE)
         .ifBlank { Build.VERSION.RELEASE }
+
+    val dm = context.getSystemService(DisplayManager::class.java)
+    val rate = dm?.getDisplay(Display.DEFAULT_DISPLAY)?.mode?.refreshRate?.roundToInt() ?: 60
+    val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+        Configuration.UI_MODE_NIGHT_YES
+
+    return HomeTelemetry(
+        deviceName = deviceName,
+        zeroOneVersion = zoVersion,
+        androidVersion = Build.VERSION.RELEASE,
+        patchLabel = formatSecurityPatchShort(),
+        networkHeadline = context.getString(R.string.zeroone_home_bento_network),
+        networkFallbackSub = context.getString(R.string.zeroone_home_network_tap),
+        batteryPct = 100,
+        batteryCharging = false,
+        storageUsedPct = 0,
+        storageFreeLabel = "--",
+        storageUsedFraction = 0f,
+        refreshRateHz = rate,
+        isDarkMode = isDark,
+    )
+}
+
+private fun readHomeTelemetry(context: Context): HomeTelemetry {
+    val base = readFastHomeTelemetry(context)
+    val (netHead, netSub) = readNetworkStatus(context)
 
     val battIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     val level = battIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
@@ -508,27 +575,46 @@ private fun readHomeTelemetry(context: Context): HomeTelemetry {
     val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
         status == BatteryManager.BATTERY_STATUS_FULL
 
-    val storageUsed = runCatching {
+    var usedPct = 0
+    var freeLabel = "--"
+    var usedFraction = 0f
+    runCatching {
         val stat = StatFs(Environment.getDataDirectory().path)
-        val used = (stat.totalBytes - stat.availableBytes).coerceAtLeast(0L)
-        "${Formatter.formatShortFileSize(context, used)} used"
-    }.getOrDefault("--")
+        val total = stat.totalBytes.coerceAtLeast(1L)
+        val avail = stat.availableBytes.coerceIn(0L, total)
+        val used = total - avail
+        usedFraction = (used.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+        usedPct = (usedFraction * 100f).roundToInt().coerceIn(0, 100)
+        freeLabel = context.getString(
+            R.string.zeroone_home_storage_free,
+            Formatter.formatShortFileSize(context, avail),
+        )
+    }
 
-    val dm = context.getSystemService(DisplayManager::class.java)
-    val rate = dm?.getDisplay(Display.DEFAULT_DISPLAY)?.mode?.refreshRate?.roundToInt() ?: 60
-    val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-        Configuration.UI_MODE_NIGHT_YES
-
-    return HomeTelemetry(
-        deviceName = deviceName,
-        zeroOneVersion = zoVersion,
-        androidVersion = Build.VERSION.RELEASE,
-        patchLabel = formatSecurityPatchShort(),
+    return base.copy(
+        networkHeadline = netHead,
+        networkFallbackSub = netSub,
         batteryPct = batteryPct,
         batteryCharging = charging,
-        storageUsedLabel = storageUsed,
-        refreshRateHz = rate,
-        isDarkMode = isDark,
+        storageUsedPct = usedPct,
+        storageFreeLabel = freeLabel,
+        storageUsedFraction = usedFraction,
+    )
+}
+
+private fun cleanBatterySubtitle(liveSummary: String?, telemetry: HomeTelemetry, context: Context): String {
+    if (!liveSummary.isNullOrBlank()) {
+        // Strip leading "92% - " or "92% · " since the card headline already shows "92%".
+        val cleaned = liveSummary
+            .replace(Regex("^\\d+%\\s*[-·•–—:]\\s*"), "")
+            .trim()
+        if (cleaned.isNotEmpty() && !cleaned.matches(Regex("^\\d+%$"))) {
+            return cleaned
+        }
+    }
+    return context.getString(
+        if (telemetry.batteryCharging) R.string.zeroone_home_battery_charging
+        else R.string.zeroone_home_battery_discharging,
     )
 }
 
@@ -541,17 +627,30 @@ fun ZeroOneHomepageDashboard(
         val context = LocalContext.current
         val lifecycleOwner = LocalLifecycleOwner.current
         val haptic = rememberHaptic()
-        var telemetry by remember { mutableStateOf(readHomeTelemetry(context)) }
+        var resumeTick by remember { mutableIntStateOf(0) }
+        var telemetry by remember { mutableStateOf(readFastHomeTelemetry(context)) }
         var layoutConfig by remember { mutableStateOf(readHomeLayoutConfig(context)) }
-        var themeTick by remember { mutableStateOf(0) }
-        var showLayoutEditor by remember { mutableStateOf(false) }
+        var themeTick by remember { mutableIntStateOf(0) }
+        var showLayoutSheet by remember { mutableStateOf(false) }
+        var showAdvancedDialog by remember { mutableStateOf(false) }
         val liveItems by state.items
+        val sheetTrigger by state.layoutSheetTrigger
+
+        LaunchedEffect(sheetTrigger) {
+            if (sheetTrigger > 0) {
+                showLayoutSheet = true
+            }
+        }
+
+        LaunchedEffect(context, resumeTick) {
+            telemetry = withContext(Dispatchers.IO) { readHomeTelemetry(context) }
+        }
 
         DisposableEffect(lifecycleOwner, context) {
             val observer = LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_RESUME) {
-                    telemetry = readHomeTelemetry(context)
                     layoutConfig = readHomeLayoutConfig(context)
+                    resumeTick++
                     themeTick++
                 }
             }
@@ -602,31 +701,59 @@ fun ZeroOneHomepageDashboard(
             }
         }
 
-        // Map live preferences & injected tiles into the primary Bento candidates + remaining rows.
+        // Build the 4 Live Status Bento candidates from live preferences + lightweight telemetry
         val byKey = remember(liveItems) { liveItems.associateBy { it.key } }
         val unorderedCandidates = remember(liveItems, telemetry, themeTick) {
-            PRIMARY_CATEGORIES.mapNotNull { spec ->
-                val live = spec.prefKeys.firstNotNullOfOrNull { k -> byKey[k] }
-                if (live != null) {
-                    val title = spec.titleOverrideRes?.let { context.getString(it) } ?: live.title
-                    val summary = live.summary ?: spec.fallbackSummary(context, telemetry)
-                    val icon = if (live.key == "top_level_battery" && telemetry.batteryCharging) {
-                        Icons.Rounded.BatteryChargingFull
-                    } else {
-                        spec.icon
-                    }
-                    val themedBitmap = resolveThemedIconBitmap(context, spec.themedDrawables)
-                    BentoCardModel(
+            STATUS_BENTO_SPECS.mapNotNull { spec ->
+                val live = spec.prefKeys.firstNotNullOfOrNull { k -> byKey[k] } ?: return@mapNotNull null
+                val label = context.getString(spec.labelRes)
+                val themedBitmap = resolveThemedIconBitmap(context, spec.themedDrawables)
+                when (live.key) {
+                    "top_level_network" -> StatusBentoModel(
                         key = live.key,
-                        title = title,
-                        summary = summary,
-                        icon = icon,
+                        label = label,
+                        headline = telemetry.networkHeadline,
+                        subtext = live.summary?.takeIf { it.isNotBlank() } ?: telemetry.networkFallbackSub,
+                        icon = spec.icon,
                         themedIcon = themedBitmap,
                         tone = spec.tone,
                         lobes = spec.lobes,
                     )
-                } else {
-                    null
+                    "top_level_battery" -> StatusBentoModel(
+                        key = live.key,
+                        label = label,
+                        headline = "${telemetry.batteryPct}%",
+                        subtext = cleanBatterySubtitle(live.summary, telemetry, context),
+                        icon = if (telemetry.batteryCharging) Icons.Rounded.BatteryChargingFull else spec.icon,
+                        themedIcon = themedBitmap,
+                        tone = spec.tone,
+                        lobes = spec.lobes,
+                        progressFraction = (telemetry.batteryPct / 100f).coerceIn(0.03f, 1f),
+                    )
+                    "top_level_storage" -> StatusBentoModel(
+                        key = live.key,
+                        label = label,
+                        headline = context.getString(R.string.zeroone_home_storage_pct_used, telemetry.storageUsedPct),
+                        subtext = telemetry.storageFreeLabel,
+                        icon = spec.icon,
+                        themedIcon = themedBitmap,
+                        tone = spec.tone,
+                        lobes = spec.lobes,
+                        progressFraction = telemetry.storageUsedFraction.coerceIn(0.03f, 1f),
+                    )
+                    else -> StatusBentoModel(
+                        key = live.key,
+                        label = label,
+                        headline = context.getString(
+                            if (telemetry.isDarkMode) R.string.zeroone_home_display_dark
+                            else R.string.zeroone_home_display_light,
+                        ),
+                        subtext = context.getString(R.string.zeroone_home_display_sub, telemetry.refreshRateHz),
+                        icon = if (telemetry.isDarkMode) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
+                        themedIcon = themedBitmap,
+                        tone = spec.tone,
+                        lobes = spec.lobes,
+                    )
                 }
             }
         }
@@ -637,7 +764,7 @@ fun ZeroOneHomepageDashboard(
             } else {
                 val orderIndex = layoutConfig.bentoOrder.withIndex().associate { it.value to it.index }
                 unorderedCandidates.sortedWith(
-                    compareBy<BentoCardModel> { orderIndex[it.key] ?: Int.MAX_VALUE },
+                    compareBy<StatusBentoModel> { orderIndex[it.key] ?: Int.MAX_VALUE },
                 )
             }
         }
@@ -645,16 +772,12 @@ fun ZeroOneHomepageDashboard(
         val bentoCards = remember(allBentoCandidates, layoutConfig) {
             when (layoutConfig.layoutMode) {
                 LAYOUT_LIST -> emptyList()
-                LAYOUT_BENTO_COMPACT -> allBentoCandidates
-                    .filter { it.key !in layoutConfig.hiddenBentoKeys }
-                    .take(4)
-                else -> allBentoCandidates
-                    .filter { it.key !in layoutConfig.hiddenBentoKeys }
+                else -> allBentoCandidates.filter { it.key !in layoutConfig.hiddenBentoKeys }
             }
         }
 
         val hubTitle = stringResource(R.string.zeroone_home_hub_title)
-        val extraItems = remember(liveItems, bentoCards, hubTitle, layoutConfig) {
+        val remainingItems = remember(liveItems, bentoCards, hubTitle, layoutConfig) {
             val used = bentoCards.mapTo(HashSet()) { it.key }
             val promoted = buildSet {
                 if (layoutConfig.showHero) add("top_level_about_device")
@@ -668,45 +791,61 @@ fun ZeroOneHomepageDashboard(
             }
         }
 
+        val groupedSections = remember(remainingItems) {
+            val buckets = linkedMapOf<HomeSectionBucket, MutableList<LiveHomepageItem>>(
+                HomeSectionBucket.DEVICE to mutableListOf(),
+                HomeSectionBucket.PERSONAL to mutableListOf(),
+                HomeSectionBucket.PRIVACY to mutableListOf(),
+                HomeSectionBucket.SYSTEM to mutableListOf(),
+            )
+            remainingItems.forEach { item ->
+                buckets[classifyHomepageItem(item)]?.add(item)
+            }
+            buckets.entries.filter { it.value.isNotEmpty() }.map { it.key to it.value.toList() }
+        }
+
         Column(
             modifier = modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(top = 10.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(top = 6.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // 1. Device Hero Card (taps open About phone)
-            if (layoutConfig.showHero) {
-                DeviceHeroCard(
-                    telemetry = telemetry,
-                    onClick = {
-                        haptic(Haptic.CLICK)
-                        SubSettingLauncher(context)
-                            .setDestination(AboutDevice::class.java.name)
-                            .setSourceMetricsCategory(SettingsEnums.SETTINGS_HOMEPAGE)
-                            .setIsSecondLayerPage(true)
-                            .launch()
-                    },
-                )
+            // 1. Joined Hero Device Card + ZeroOne Hub Sub-Row
+            if (layoutConfig.showHero || layoutConfig.showHub) {
+                val joined = layoutConfig.showHero && layoutConfig.showHub
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (layoutConfig.showHero) {
+                        DeviceHeroCard(
+                            telemetry = telemetry,
+                            joinedBottom = joined,
+                            onClick = {
+                                haptic(Haptic.CLICK)
+                                SubSettingLauncher(context)
+                                    .setDestination(AboutDevice::class.java.name)
+                                    .setSourceMetricsCategory(SettingsEnums.SETTINGS_HOMEPAGE)
+                                    .setIsSecondLayerPage(true)
+                                    .launch()
+                            },
+                        )
+                    }
+                    if (layoutConfig.showHub) {
+                        ZeroOneHubJoinedCard(
+                            joinedTop = joined,
+                            onClick = {
+                                haptic(Haptic.CLICK)
+                                runCatching { context.startActivity(ZeroOneHubLink.intent(null)) }
+                            },
+                        )
+                    }
+                }
             }
 
-            // 2. ZeroOne Hub Wide Card
-            if (layoutConfig.showHub) {
-                ZeroOneHubBannerCard(
-                    config = layoutConfig,
-                    onClick = {
-                        haptic(Haptic.CLICK)
-                        runCatching { context.startActivity(ZeroOneHubLink.intent(null)) }
-                    },
-                )
-            }
-
-            // 3. Responsive Bento Grid (supports mixed Wide 2x1 banners + 1x1 tiles & custom card sizes/colors)
+            // 2. 2x2 Live Status Bento Grid (Network, Battery, Storage, Display)
             if (bentoCards.isNotEmpty()) {
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                     val autoColumns = when {
-                        maxWidth >= 820.dp -> 4
-                        maxWidth >= 560.dp -> 3
+                        maxWidth >= 760.dp -> 4
                         else -> 2
                     }
                     val columns = when (layoutConfig.columnsOverride) {
@@ -714,15 +853,17 @@ fun ZeroOneHomepageDashboard(
                         3 -> 3
                         else -> autoColumns
                     }
-                    val compactTile = columns >= 3 || layoutConfig.cardSize == CARD_SIZE_COMPACT
+                    val compactTile = layoutConfig.layoutMode == LAYOUT_BENTO_COMPACT ||
+                        layoutConfig.cardSize == CARD_SIZE_COMPACT ||
+                        columns >= 3
                     val rows = remember(bentoCards, columns, layoutConfig.wideBentoKeys) {
                         packBentoRows(bentoCards, columns, layoutConfig.wideBentoKeys)
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         rows.forEach { row ->
                             if (row.isWide) {
                                 val card = row.cards.first()
-                                CategoryBentoWideCard(
+                                StatusBentoWideCard(
                                     model = card,
                                     config = layoutConfig,
                                     onClick = {
@@ -733,10 +874,10 @@ fun ZeroOneHomepageDashboard(
                             } else {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     row.cards.forEach { card ->
-                                        CategoryBentoCard(
+                                        StatusBentoCard(
                                             model = card,
                                             config = layoutConfig,
                                             compact = compactTile,
@@ -757,64 +898,58 @@ fun ZeroOneHomepageDashboard(
                 }
             }
 
-            // 4. All remaining top-level preferences & dynamically injected GMS/OEM tiles
-            if (extraItems.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
-                val groupLabel = if (bentoCards.isEmpty()) null
-                else stringResource(R.string.zeroone_home_more_settings)
-                ConnectedGroup(label = groupLabel) {
-                    extraItems.forEachIndexed { index, item ->
+            // 3. Semantic Categorized Grouped Lists (DEVICE, PERSONAL, PRIVACY & SECURITY, SYSTEM)
+            groupedSections.forEach { (bucket, items) ->
+                ConnectedGroup(label = stringResource(bucket.labelRes)) {
+                    items.forEachIndexed { index, item ->
                         ConnectedNavRow(
                             title = item.title,
                             summary = item.summary,
                             icon = resolveExtraSettingIcon(item.key, item.title, item.summary),
-                            tone = ExpressiveTone.forIndex(index),
+                            tone = ExpressiveTone.PRIMARY,
                             index = index,
-                            count = extraItems.size,
+                            count = items.size,
                             onClick = { state.onItemClick(item.key) },
-                        )
-                    }
-                }
-            }
-
-            // 5. Sleek pill button to edit Settings homepage composition & icon shape
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Surface(
-                    onClick = {
-                        haptic(Haptic.CLICK)
-                        showLayoutEditor = true
-                    },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.zeroone_home_customize),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 }
             }
         }
 
-        if (showLayoutEditor) {
-            SettingsLayoutEditorDialog(
+        if (showLayoutSheet) {
+            SettingsLayoutBottomSheet(
+                config = layoutConfig,
+                onConfigChange = { updated ->
+                    layoutConfig = updated
+                    saveHomeLayoutConfig(context, updated)
+                },
+                onIconShapeChange = { shape ->
+                    runCatching {
+                        Settings.System.putInt(context.contentResolver, KEY_ICON_BADGE_SHAPE, shape.id)
+                    }
+                },
+                onOpenAdvanced = {
+                    showLayoutSheet = false
+                    showAdvancedDialog = true
+                },
+                onReset = {
+                    val defaults = HomeLayoutConfig()
+                    layoutConfig = defaults
+                    saveHomeLayoutConfig(context, defaults)
+                    runCatching {
+                        Settings.System.putInt(
+                            context.contentResolver,
+                            KEY_ICON_BADGE_SHAPE,
+                            IconBadgeShape.SCALLOP.id,
+                        )
+                    }
+                },
+                onDismiss = { showLayoutSheet = false },
+            )
+        }
+
+        if (showAdvancedDialog) {
+            SettingsLayoutAdvancedDialog(
                 config = layoutConfig,
                 candidates = allBentoCandidates,
                 onConfigChange = { updated ->
@@ -827,7 +962,7 @@ fun ZeroOneHomepageDashboard(
                     }
                 },
                 onOpenIconPacks = {
-                    showLayoutEditor = false
+                    showAdvancedDialog = false
                     runCatching { context.startActivity(ZeroOneHubLink.intent("icon_packs")) }
                 },
                 onReset = {
@@ -842,34 +977,36 @@ fun ZeroOneHomepageDashboard(
                         )
                     }
                 },
-                onDismiss = { showLayoutEditor = false },
+                onDismiss = { showAdvancedDialog = false },
             )
         }
     }
 }
 
-private data class BentoCardModel(
+private data class StatusBentoModel(
     val key: String,
-    val title: String,
-    val summary: String,
+    val label: String,
+    val headline: String,
+    val subtext: String,
     val icon: ImageVector,
     val themedIcon: ImageBitmap? = null,
     val tone: ExpressiveTone,
     val lobes: Int,
+    val progressFraction: Float? = null,
 )
 
 private data class PackedBentoRow(
     val isWide: Boolean,
-    val cards: List<BentoCardModel>,
+    val cards: List<StatusBentoModel>,
 )
 
 private fun packBentoRows(
-    cards: List<BentoCardModel>,
+    cards: List<StatusBentoModel>,
     columns: Int,
     wideKeys: Set<String>,
 ): List<PackedBentoRow> {
     val rows = mutableListOf<PackedBentoRow>()
-    val pending = mutableListOf<BentoCardModel>()
+    val pending = mutableListOf<StatusBentoModel>()
     for (card in cards) {
         if (card.key in wideKeys) {
             if (pending.isNotEmpty()) {
@@ -891,19 +1028,27 @@ private fun packBentoRows(
     return rows
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DeviceHeroCard(
     telemetry: HomeTelemetry,
+    joinedBottom: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val isDark = isSystemInDarkTheme()
-    val container = if (isDark) colors.primaryContainer else colors.primary
-    val ink = if (isDark) colors.onPrimaryContainer else colors.onPrimary
-    val chipBg = ink.copy(alpha = 0.16f)
-    val interactionSource = remember { MutableInteractionSource() }
-    val (shape, scale) = rememberExpressiveCardShape(interactionSource, baseRadius = 32.dp)
+    val container = if (isDark) {
+        lerp(colors.surfaceContainerHigh, colors.primaryContainer, 0.42f)
+    } else {
+        colors.primaryContainer
+    }
+    val ink = if (isDark) colors.onSurface else colors.onPrimaryContainer
+    val subInk = ink.copy(alpha = 0.72f)
+    val greenOk = if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D)
+    val shape = if (joinedBottom) {
+        RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
+    } else {
+        RoundedCornerShape(28.dp)
+    }
     val subtitle = stringResource(
         R.string.zeroone_home_os_subtitle,
         telemetry.zeroOneVersion,
@@ -912,90 +1057,207 @@ private fun DeviceHeroCard(
 
     Surface(
         onClick = onClick,
-        interactionSource = interactionSource,
         shape = shape,
         color = container,
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .semantics {
-                contentDescription = "${telemetry.deviceName}, $subtitle"
-            },
+            .semantics { contentDescription = "${telemetry.deviceName}, $subtitle" },
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            // Subtle static orbital accent in top-right (zero frame loop overhead)
-            Canvas(modifier = Modifier.matchParentSize()) {
-                drawCircle(
-                    color = ink.copy(alpha = 0.12f),
-                    radius = size.height * 0.56f,
-                    center = Offset(size.width * 0.90f, size.height * 0.12f),
-                )
-            }
-
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp, vertical = 20.dp),
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.zeroone_home_this_device),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = ink.copy(alpha = 0.80f),
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
                     text = telemetry.deviceName,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
                     color = ink,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ink.copy(alpha = 0.86f),
-                    maxLines = 2,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = subInk,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(14.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    ExpressiveChip(
-                        label = stringResource(R.string.zeroone_home_up_to_date),
-                        icon = Icons.Rounded.CheckCircle,
-                        containerColor = chipBg,
-                        contentColor = ink,
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = greenOk,
+                        modifier = Modifier.size(14.dp),
                     )
-                    if (telemetry.patchLabel.isNotBlank()) {
-                        ExpressiveChip(
-                            label = stringResource(R.string.zeroone_home_patch, telemetry.patchLabel),
-                            containerColor = chipBg,
-                            contentColor = ink,
+                    Text(
+                        text = stringResource(R.string.zeroone_home_status_up_to_date),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = greenOk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (telemetry.patchLabel.isNotBlank()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Shield,
+                            contentDescription = null,
+                            tint = subInk,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.zeroone_home_status_patch, telemetry.patchLabel),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = subInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
             }
+
+            // Minimalist generic phone outline silhouette with ZeroOne "Z" mark
+            GenericDeviceSilhouette(
+                strokeColor = ink.copy(alpha = 0.78f),
+                modifier = Modifier.size(width = 68.dp, height = 104.dp),
+            )
         }
     }
 }
 
-/**
- * Card colors are picked against the page background, not copied from Monet roles. Monet's
- * container roles share the hue of the tinted page background and sit a few lightness points
- * from it, so cards blended into the page. Each card keeps its own tone's hue, but:
- * - on a tinted background, a hue within [MIN_HUE_GAP] of the background turns to the
- *   opposite side of the color wheel;
- * - lightness steps away from the background until the card reaches [CARD_CONTRAST_DARK] /
- *   [CARD_CONTRAST_LIGHT] against it (pure black included);
- * - text and badge colors are then chosen for the resulting card.
- */
+@Composable
+private fun GenericDeviceSilhouette(
+    strokeColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val strokePx = 1.6.dp.toPx()
+            val pad = strokePx / 2f
+            drawRoundRect(
+                color = strokeColor,
+                topLeft = Offset(pad, pad),
+                size = Size(size.width - strokePx, size.height - strokePx),
+                cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
+                style = Stroke(width = strokePx),
+            )
+            // Subtle dual camera rings top-left
+            val r = 4.2.dp.toPx()
+            drawCircle(
+                color = strokeColor.copy(alpha = 0.72f),
+                radius = r,
+                center = Offset(14.dp.toPx(), 15.dp.toPx()),
+                style = Stroke(width = 1.2.dp.toPx()),
+            )
+            drawCircle(
+                color = strokeColor.copy(alpha = 0.72f),
+                radius = r,
+                center = Offset(26.dp.toPx(), 15.dp.toPx()),
+                style = Stroke(width = 1.2.dp.toPx()),
+            )
+            // Crisp geometric "Z" emblem in lower center
+            val left = size.width * 0.32f
+            val right = size.width * 0.68f
+            val top = size.height * 0.56f
+            val bottom = size.height * 0.78f
+            val zStroke = 2.2.dp.toPx()
+            drawLine(strokeColor, Offset(left, top), Offset(right, top), zStroke, StrokeCap.Round)
+            drawLine(strokeColor, Offset(right, top), Offset(left, bottom), zStroke, StrokeCap.Round)
+            drawLine(strokeColor, Offset(left, bottom), Offset(right, bottom), zStroke, StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+private fun ZeroOneHubJoinedCard(
+    joinedTop: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val isDark = isSystemInDarkTheme()
+    val container = if (isDark) colors.surfaceContainerHigh else colors.surfaceContainerLowest
+    val shape = if (joinedTop) {
+        RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 28.dp, bottomEnd = 28.dp)
+    } else {
+        RoundedCornerShape(28.dp)
+    }
+    val title = stringResource(R.string.zeroone_home_hub_title)
+    val summary = stringResource(R.string.zeroone_home_hub_summary)
+
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = container,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = "$title, $summary" },
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 68.dp)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(colors.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = colors.onPrimary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(1.dp))
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
 @Composable
 private fun settingsTone(tone: ExpressiveTone): TonePair {
     val background = rememberPageBackground()
@@ -1022,7 +1284,7 @@ private fun resolveCardTone(
         COLOR_MODE_MONET -> settingsTone(ExpressiveTone.PRIMARY)
         COLOR_MODE_NEUTRAL -> remember(colors, isDark) {
             TonePair(
-                container = colors.surfaceContainerHigh,
+                container = if (isDark) colors.surfaceContainerHigh else colors.surfaceContainerLowest,
                 onContainer = colors.onSurface,
                 supporting = colors.onSurfaceVariant,
                 badge = colors.primaryContainer,
@@ -1044,10 +1306,10 @@ private fun customToneForColor(seed: Color, background: Color, isDark: Boolean):
     val h = seed.toHsl()
     val sat = h.saturation.coerceIn(if (isDark) 0.34f else 0.38f, 0.68f)
     val darkPage = background.luminance() < 0.18f || isDark
-    val (minLight, maxLight) = if (darkPage) 0.16f to 0.38f else 0.68f to 0.90f
+    val (minLight, maxLight) = if (darkPage) 0.14f to 0.34f else 0.72f to 0.91f
     val targetContrast = if (darkPage) CARD_CONTRAST_DARK else CARD_CONTRAST_LIGHT
     val direction = if (darkPage) 1f else -1f
-    var lightness = if (darkPage) 0.22f else 0.86f
+    var lightness = if (darkPage) 0.19f else 0.86f
     var container = hsl(h.hue, sat, lightness)
     while (contrast(container, background) < targetContrast) {
         val next = (lightness + direction * 0.015f).coerceIn(minLight, maxLight)
@@ -1059,7 +1321,7 @@ private fun customToneForColor(seed: Color, background: Color, isDark: Boolean):
     val badge = if (lightCard) {
         lerp(container, Color.White, 0.68f)
     } else {
-        hsl(h.hue, (sat + 0.06f).coerceAtMost(0.75f), (lightness + 0.13f).coerceAtMost(0.55f))
+        hsl(h.hue, (sat + 0.06f).coerceAtMost(0.75f), (lightness + 0.11f).coerceAtMost(0.48f))
     }
     val onContainer = readableOn(
         if (lightCard) hsl(h.hue, 0.50f, 0.16f) else hsl(h.hue, 0.30f, 0.95f),
@@ -1077,7 +1339,7 @@ private fun customToneForColor(seed: Color, background: Color, isDark: Boolean):
         supporting = readableOn(onContainer.copy(alpha = 0.78f), container, minRatio = 4.5f),
         badge = badge,
         onBadge = onBadge,
-        accent = hsl(h.hue, (sat + 0.16f).coerceAtMost(0.85f), if (lightCard) 0.36f else 0.78f),
+        accent = hsl(h.hue, (sat + 0.18f).coerceAtMost(0.85f), if (lightCard) 0.36f else 0.78f),
     )
 }
 
@@ -1098,8 +1360,8 @@ private fun rememberPageBackground(): Color {
 }
 
 private const val MIN_HUE_GAP = 45f
-private const val CARD_CONTRAST_DARK = 1.6f
-private const val CARD_CONTRAST_LIGHT = 1.3f
+private const val CARD_CONTRAST_DARK = 1.45f
+private const val CARD_CONTRAST_LIGHT = 1.25f
 
 private class Hsl(val hue: Float, val saturation: Float, val lightness: Float)
 
@@ -1151,14 +1413,11 @@ private fun separateFromBackground(base: TonePair, background: Color): TonePair 
     val bgLuminance = background.luminance()
     val darkPage = bgLuminance < 0.18f
 
-    // A tinted page (Monet surfaces are) must not share the card's hue.
     val tintedPage = bg.saturation > 0.12f && bg.lightness in 0.05f..0.97f
     val hue = if (tintedPage && hueGap(card.hue, bg.hue) < MIN_HUE_GAP) card.hue + 180f else card.hue
-    // Grey or washed-out cards need chroma to read as their own surface.
-    val saturation = card.saturation.coerceIn(if (darkPage) 0.28f else 0.34f, 0.62f)
+    val saturation = card.saturation.coerceIn(if (darkPage) 0.28f else 0.32f, 0.58f)
 
-    // Step lightness away from the page until the card separates from it.
-    val (minLight, maxLight) = if (darkPage) 0.14f to 0.42f else 0.58f to 0.92f
+    val (minLight, maxLight) = if (darkPage) 0.13f to 0.34f else 0.66f to 0.92f
     val direction = when {
         darkPage -> 1f
         bgLuminance > 0.5f -> -1f
@@ -1177,9 +1436,9 @@ private fun separateFromBackground(base: TonePair, background: Color): TonePair 
 
     val lightCard = container.luminance() > 0.35f
     val badge = if (lightCard) {
-        lerp(container, Color.White, 0.70f)
+        lerp(container, Color.White, 0.72f)
     } else {
-        hsl(hue, saturation + 0.06f, (lightness + 0.13f).coerceAtMost(0.55f))
+        hsl(hue, saturation + 0.05f, (lightness + 0.10f).coerceAtMost(0.46f))
     }
     val onContainer = readableOn(
         if (lightCard) hsl(hue, 0.50f, 0.17f) else hsl(hue, 0.32f, 0.94f),
@@ -1197,197 +1456,60 @@ private fun separateFromBackground(base: TonePair, background: Color): TonePair 
         supporting = readableOn(onContainer.copy(alpha = 0.78f), container, minRatio = 4.5f),
         badge = badge,
         onBadge = onBadge,
-        accent = hsl(hue, saturation + 0.18f, if (lightCard) 0.36f else 0.78f),
+        accent = hsl(hue, (saturation + 0.20f).coerceAtMost(0.85f), if (lightCard) 0.34f else 0.76f),
     )
 }
 
 @Composable
-private fun ZeroOneHubBannerCard(
-    config: HomeLayoutConfig,
-    onClick: () -> Unit,
-) {
-    val tone = resolveCardTone("top_level_zeroone_hub", ExpressiveTone.PRIMARY, config)
-    val interactionSource = remember { MutableInteractionSource() }
-    val (shape, scale) = rememberExpressiveCardShape(interactionSource, baseRadius = 32.dp)
-    val title = stringResource(R.string.zeroone_home_hub_title)
-    val summary = stringResource(R.string.zeroone_home_hub_summary)
-
-    Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape = shape,
-        color = tone.container,
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .semantics { contentDescription = "$title, $summary" },
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 84.dp)
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CookieIconBadge(
-                icon = Icons.Rounded.AutoAwesome,
-                containerColor = tone.badge,
-                iconTint = tone.onBadge,
-                lobes = 8,
-                size = 48.dp,
-                iconSize = 24.dp,
-            )
-            Spacer(Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = tone.onContainer,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = summary,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tone.supporting,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = tone.supporting,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun CategoryIconBadge(
-    model: BentoCardModel,
+private fun StatusCardIcon(
+    model: StatusBentoModel,
     tone: TonePair,
-    sizeDp: Int,
-    iconSizeDp: Int,
+    sizeDp: Int = 32,
 ) {
     val bmp = model.themedIcon
-    if (bmp != null) {
-        CookieIconBadge(
-            painter = BitmapPainter(bmp),
-            containerColor = tone.badge,
-            iconTint = tone.onBadge,
-            lobes = model.lobes,
-            size = sizeDp.dp,
-            iconSize = iconSizeDp.dp,
-        )
-    } else {
-        CookieIconBadge(
-            icon = model.icon,
-            containerColor = tone.badge,
-            iconTint = tone.onBadge,
-            lobes = model.lobes,
-            size = sizeDp.dp,
-            iconSize = iconSizeDp.dp,
-        )
-    }
-}
-
-@Composable
-private fun CategoryBentoWideCard(
-    model: BentoCardModel,
-    config: HomeLayoutConfig,
-    onClick: () -> Unit,
-) {
-    val tone = resolveCardTone(model.key, model.tone, config)
-    val interactionSource = remember { MutableInteractionSource() }
-    val (shape, scale) = rememberExpressiveCardShape(interactionSource, baseRadius = 30.dp)
-    val minHeight = when (config.cardSize) {
-        CARD_SIZE_COMPACT -> 72.dp
-        CARD_SIZE_LARGE -> 98.dp
-        else -> 84.dp
-    }
-
-    Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape = shape,
-        color = tone.container,
+    Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .semantics { contentDescription = "${model.title}, ${model.summary}" },
+            .size(sizeDp.dp)
+            .clip(CircleShape)
+            .background(tone.badge),
+        contentAlignment = Alignment.Center,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = minHeight)
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CategoryIconBadge(
-                model = model,
-                tone = tone,
-                sizeDp = if (config.cardSize == CARD_SIZE_LARGE) 52 else 46,
-                iconSizeDp = if (config.cardSize == CARD_SIZE_LARGE) 25 else 22,
-            )
-            Spacer(Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = model.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = tone.onContainer,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = model.summary,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tone.supporting,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
+        if (bmp != null) {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                painter = BitmapPainter(bmp),
                 contentDescription = null,
-                tint = tone.supporting,
-                modifier = Modifier.size(22.dp),
+                tint = tone.onBadge,
+                modifier = Modifier.size((sizeDp * 0.56f).dp),
+            )
+        } else {
+            Icon(
+                imageVector = model.icon,
+                contentDescription = null,
+                tint = tone.onBadge,
+                modifier = Modifier.size((sizeDp * 0.56f).dp),
             )
         }
     }
 }
 
 @Composable
-private fun CategoryBentoCard(
-    model: BentoCardModel,
+private fun StatusBentoCard(
+    model: StatusBentoModel,
     config: HomeLayoutConfig,
+    compact: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    compact: Boolean = false,
 ) {
     val tone = resolveCardTone(model.key, model.tone, config)
     val interactionSource = remember { MutableInteractionSource() }
     val (shape, scale) = rememberExpressiveCardShape(
         interactionSource,
-        baseRadius = if (compact) 26.dp else 32.dp,
+        baseRadius = if (compact) 22.dp else 26.dp,
     )
     val minHeight = when {
-        compact -> 114.dp
-        config.cardSize == CARD_SIZE_LARGE -> 174.dp
-        else -> 148.dp
+        compact -> 108.dp
+        config.cardSize == CARD_SIZE_LARGE -> 154.dp
+        else -> 132.dp
     }
 
     Surface(
@@ -1401,40 +1523,145 @@ private fun CategoryBentoCard(
                 scaleY = scale
             }
             .semantics {
-                contentDescription = "${model.title}, ${model.summary}"
+                contentDescription = "${model.label}, ${model.headline}, ${model.subtext}"
             },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = minHeight)
-                .padding(horizontal = if (compact) 12.dp else 18.dp, vertical = if (compact) 12.dp else 18.dp),
+                .padding(horizontal = if (compact) 14.dp else 16.dp, vertical = if (compact) 12.dp else 15.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            CategoryIconBadge(
-                model = model,
-                tone = tone,
-                sizeDp = if (compact) 38 else if (config.cardSize == CARD_SIZE_LARGE) 52 else 46,
-                iconSizeDp = if (compact) 19 else if (config.cardSize == CARD_SIZE_LARGE) 25 else 22,
-            )
-            Spacer(Modifier.height(if (compact) 8.dp else 16.dp))
-            Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    text = model.title,
-                    style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = tone.onContainer,
-                    maxLines = 2,
+                    text = model.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = tone.supporting,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(6.dp))
+                StatusCardIcon(model = model, tone = tone, sizeDp = if (compact) 28 else 32)
+            }
+
+            Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = model.headline,
+                    style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = tone.accent,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (!compact) {
-                    Spacer(Modifier.height(3.dp))
+                Text(
+                    text = model.subtext,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tone.supporting,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (model.progressFraction != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(tone.onContainer.copy(alpha = 0.16f)),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(model.progressFraction.coerceIn(0.03f, 1f))
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(tone.accent),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusBentoWideCard(
+    model: StatusBentoModel,
+    config: HomeLayoutConfig,
+    onClick: () -> Unit,
+) {
+    val tone = resolveCardTone(model.key, model.tone, config)
+    val interactionSource = remember { MutableInteractionSource() }
+    val (shape, scale) = rememberExpressiveCardShape(interactionSource, baseRadius = 26.dp)
+
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = shape,
+        color = tone.container,
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StatusCardIcon(model = model, tone = tone, sizeDp = 40)
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = model.summary,
-                        style = MaterialTheme.typography.bodySmall,
+                        text = model.label,
+                        style = MaterialTheme.typography.labelMedium,
                         color = tone.supporting,
-                        maxLines = 2,
+                    )
+                    Text(
+                        text = "${model.headline} · ${model.subtext}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = tone.onContainer,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = tone.supporting,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            if (model.progressFraction != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(tone.onContainer.copy(alpha = 0.16f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(model.progressFraction.coerceIn(0.03f, 1f))
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(tone.accent),
                     )
                 }
             }
@@ -1442,11 +1669,436 @@ private fun CategoryBentoCard(
     }
 }
 
+/** Page 5: Clean ModalBottomSheet for Settings layout with live mini-preview & segmented pills. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun SettingsLayoutBottomSheet(
+    config: HomeLayoutConfig,
+    onConfigChange: (HomeLayoutConfig) -> Unit,
+    onIconShapeChange: (IconBadgeShape) -> Unit,
+    onOpenAdvanced: () -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val haptic = rememberHaptic()
+    val currentIconShape = LocalIconBadgeShape.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.surfaceContainerHigh,
+        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.zeroone_home_sheet_title),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = colors.onSurface,
+            )
+
+            // Live mini-wireframe preview reflecting layoutMode, columns, colorMode & iconShape
+            SettingsLayoutLivePreview(
+                config = config,
+                iconShape = currentIconShape,
+            )
+
+            // 1. Homepage style: Bento | Compact | List
+            SheetSegmentedSection(
+                label = stringResource(R.string.zeroone_home_layout_section),
+                options = listOf(
+                    LAYOUT_BENTO_FULL to stringResource(R.string.zeroone_home_layout_bento_full),
+                    LAYOUT_BENTO_COMPACT to stringResource(R.string.zeroone_home_layout_bento_compact),
+                    LAYOUT_LIST to stringResource(R.string.zeroone_home_layout_list),
+                ),
+                selected = config.layoutMode,
+                onSelect = { mode ->
+                    haptic(Haptic.TICK)
+                    onConfigChange(config.copy(layoutMode = mode))
+                },
+            )
+
+            // 2. Columns: Auto | 2 | 3 (smoothly hidden in List mode)
+            AnimatedVisibility(visible = config.layoutMode != LAYOUT_LIST) {
+                SheetSegmentedSection(
+                    label = stringResource(R.string.zeroone_home_sheet_columns),
+                    options = listOf(
+                        0 to stringResource(R.string.zeroone_home_columns_auto),
+                        2 to "2",
+                        3 to "3",
+                    ),
+                    selected = config.columnsOverride,
+                    onSelect = { cols ->
+                        haptic(Haptic.TICK)
+                        onConfigChange(config.copy(columnsOverride = cols))
+                    },
+                )
+            }
+
+            // 3. Card colour: Dynamic | Monet | Neutral | Custom
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SheetSegmentedSection(
+                    label = stringResource(R.string.zeroone_home_sheet_card_color),
+                    options = listOf(
+                        COLOR_MODE_DYNAMIC to stringResource(R.string.zeroone_home_color_dynamic),
+                        COLOR_MODE_MONET to stringResource(R.string.zeroone_home_color_monet),
+                        COLOR_MODE_NEUTRAL to stringResource(R.string.zeroone_home_color_neutral),
+                        COLOR_MODE_CUSTOM to stringResource(R.string.zeroone_home_color_custom),
+                    ),
+                    selected = config.colorMode,
+                    onSelect = { mode ->
+                        haptic(Haptic.TICK)
+                        onConfigChange(config.copy(colorMode = mode))
+                    },
+                )
+                AnimatedVisibility(visible = config.colorMode == COLOR_MODE_CUSTOM) {
+                    val activeGlobal = config.customColors[GLOBAL_COLOR_KEY] ?: CARD_CUSTOM_SWATCHES.first()
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CARD_CUSTOM_SWATCHES.forEach { argb ->
+                            val selected = activeGlobal == argb
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(argb))
+                                    .clickable {
+                                        haptic(Haptic.TICK)
+                                        val nextMap = config.customColors.toMutableMap()
+                                        nextMap[GLOBAL_COLOR_KEY] = argb
+                                        onConfigChange(config.copy(customColors = nextMap))
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Icon shape: Cookie | Circle | Squircle
+            SheetSegmentedSection(
+                label = stringResource(R.string.zeroone_home_sheet_icon_shape),
+                options = listOf(
+                    IconBadgeShape.SCALLOP to stringResource(R.string.zeroone_home_icon_cookie),
+                    IconBadgeShape.CIRCLE to stringResource(R.string.zeroone_icon_shape_circle),
+                    IconBadgeShape.SQUIRCLE to stringResource(R.string.zeroone_icon_shape_squircle),
+                ),
+                selected = currentIconShape,
+                onSelect = { shapeOpt ->
+                    haptic(Haptic.TICK)
+                    onIconShapeChange(shapeOpt)
+                },
+            )
+
+            // Door to full power-user options (card size, 5 icon shapes, header toggles, reorder, icon packs)
+            Surface(
+                onClick = {
+                    haptic(Haptic.CLICK)
+                    onOpenAdvanced()
+                },
+                shape = RoundedCornerShape(18.dp),
+                color = colors.surfaceContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.zeroone_home_sheet_advanced),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.zeroone_home_sheet_advanced_sub),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            // Bottom action buttons: Reset | Done
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Surface(
+                    onClick = {
+                        haptic(Haptic.CLICK)
+                        onReset()
+                    },
+                    shape = CircleShape,
+                    color = colors.surfaceContainer,
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(R.string.zeroone_home_reset_layout),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface,
+                        )
+                    }
+                }
+                Surface(
+                    onClick = {
+                        haptic(Haptic.CLICK)
+                        onDismiss()
+                    },
+                    shape = CircleShape,
+                    color = colors.primary,
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(R.string.zeroone_home_done),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onPrimary,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsLayoutLivePreview(
+    config: HomeLayoutConfig,
+    iconShape: IconBadgeShape,
+) {
+    val colors = MaterialTheme.colorScheme
+    val isDark = isSystemInDarkTheme()
+    val frameBg = if (isDark) colors.surfaceContainerLowest else colors.surfaceContainer
+    val heroTint = colors.primaryContainer.copy(alpha = if (isDark) 0.55f else 0.85f)
+    val customSeed = Color(config.customColors[GLOBAL_COLOR_KEY] ?: CARD_CUSTOM_SWATCHES.first())
+
+    fun previewTileColor(idx: Int): Color = when (config.colorMode) {
+        COLOR_MODE_NEUTRAL -> colors.surfaceContainerHigh
+        COLOR_MODE_MONET -> colors.primaryContainer.copy(alpha = if (isDark) 0.42f else 0.72f)
+        COLOR_MODE_CUSTOM -> customSeed.copy(alpha = if (isDark) 0.34f else 0.22f)
+        else -> when (idx % 4) {
+            0 -> colors.primaryContainer.copy(alpha = if (isDark) 0.48f else 0.75f)
+            1 -> Color(0xFF1F4E3D).copy(alpha = if (isDark) 0.65f else 0.24f)
+            2 -> Color(0xFF5A4018).copy(alpha = if (isDark) 0.65f else 0.24f)
+            else -> colors.tertiaryContainer.copy(alpha = if (isDark) 0.52f else 0.75f)
+        }
+    }
+
+    val dotShape = when (iconShape) {
+        IconBadgeShape.CIRCLE -> CircleShape
+        IconBadgeShape.SQUIRCLE -> RoundedCornerShape(4.dp)
+        IconBadgeShape.ROUNDED_SQUARE -> RoundedCornerShape(3.dp)
+        else -> RoundedCornerShape(5.dp)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = frameBg,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // Search bar stub
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.40f)
+                    .height(8.dp)
+                    .clip(CircleShape)
+                    .background(colors.onSurfaceVariant.copy(alpha = 0.24f)),
+            )
+            // Hero bar stub
+            if (config.showHero) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(22.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(heroTint),
+                )
+            }
+            if (config.layoutMode == LAYOUT_LIST) {
+                repeat(3) { idx ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(20.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(colors.surfaceContainerHigh)
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(dotShape)
+                                .background(colors.primary),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.45f)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(colors.onSurfaceVariant.copy(alpha = 0.35f)),
+                        )
+                    }
+                }
+            } else {
+                val cols = if (config.columnsOverride == 3) 3 else 2
+                val tileHeight = if (config.layoutMode == LAYOUT_BENTO_COMPACT) 24.dp else 32.dp
+                val rows = if (cols == 3) 2 else 2
+                for (r in 0 until rows) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (c in 0 until cols) {
+                            val idx = r * cols + c
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(tileHeight)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(previewTileColor(idx))
+                                    .padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(dotShape)
+                                        .background(colors.primary),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.55f)
+                                        .height(4.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.onSurfaceVariant.copy(alpha = 0.36f)),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> SheetSegmentedSection(
+    label: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onSurface,
+        )
+        Surface(
+            shape = CircleShape,
+            color = colors.surfaceContainer,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                options.forEach { (value, text) ->
+                    val isSelected = value == selected
+                    Surface(
+                        onClick = { onSelect(value) },
+                        shape = CircleShape,
+                        color = if (isSelected) colors.primary else Color.Transparent,
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 38.dp),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = text,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) colors.onPrimary else colors.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Power-user dialog preserving card size, all 5 icon shapes, hero/hub toggles, per-card arrange/color & Icon packs. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SettingsLayoutEditorDialog(
+private fun SettingsLayoutAdvancedDialog(
     config: HomeLayoutConfig,
-    candidates: List<BentoCardModel>,
+    candidates: List<StatusBentoModel>,
     onConfigChange: (HomeLayoutConfig) -> Unit,
     onIconShapeChange: (IconBadgeShape) -> Unit,
     onOpenIconPacks: () -> Unit,
@@ -1456,7 +2108,7 @@ private fun SettingsLayoutEditorDialog(
     val colors = MaterialTheme.colorScheme
     val haptic = rememberHaptic()
     val currentIconShape = LocalIconBadgeShape.current
-    var colorPickerCard by remember { mutableStateOf<BentoCardModel?>(null) }
+    var colorPickerCard by remember { mutableStateOf<StatusBentoModel?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1464,7 +2116,7 @@ private fun SettingsLayoutEditorDialog(
         containerColor = colors.surfaceContainerHigh,
         title = {
             Text(
-                text = stringResource(R.string.zeroone_home_customize_title),
+                text = stringResource(R.string.zeroone_home_sheet_advanced),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
@@ -1473,97 +2125,12 @@ private fun SettingsLayoutEditorDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 500.dp)
+                    .heightIn(max = 480.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // 1. Homepage composition style
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(R.string.zeroone_home_layout_section),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.primary,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        listOf(
-                            LAYOUT_BENTO_FULL to R.string.zeroone_home_layout_bento_full,
-                            LAYOUT_BENTO_COMPACT to R.string.zeroone_home_layout_bento_compact,
-                            LAYOUT_LIST to R.string.zeroone_home_layout_list,
-                        ).forEach { (mode, labelRes) ->
-                            val selected = config.layoutMode == mode
-                            Surface(
-                                onClick = {
-                                    haptic(Haptic.TICK)
-                                    onConfigChange(config.copy(layoutMode = mode))
-                                },
-                                shape = CircleShape,
-                                color = if (selected) colors.primary else colors.surfaceContainerHighest,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = stringResource(labelRes),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) colors.onPrimary else colors.onSurfaceVariant,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 2. Grid columns & Card size (when Bento is active)
+                // 1. Card size
                 if (config.layoutMode != LAYOUT_LIST) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = stringResource(R.string.zeroone_home_columns_section),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = colors.primary,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            listOf(
-                                0 to R.string.zeroone_home_columns_auto,
-                                2 to R.string.zeroone_home_columns_two,
-                                3 to R.string.zeroone_home_columns_three,
-                            ).forEach { (cols, labelRes) ->
-                                val selected = config.columnsOverride == cols
-                                Surface(
-                                    onClick = {
-                                        haptic(Haptic.TICK)
-                                        onConfigChange(config.copy(columnsOverride = cols))
-                                    },
-                                    shape = CircleShape,
-                                    color = if (selected) colors.secondaryContainer else colors.surfaceContainerHighest,
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Box(
-                                        modifier = Modifier.padding(vertical = 9.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = stringResource(labelRes),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = stringResource(R.string.zeroone_home_card_size_section),
@@ -1607,78 +2174,7 @@ private fun SettingsLayoutEditorDialog(
                     }
                 }
 
-                // 3. Card Color Style (Dynamic Monet vs Uniform Monet vs Neutral vs Custom)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(R.string.zeroone_home_color_mode_section),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.primary,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        listOf(
-                            COLOR_MODE_DYNAMIC to R.string.zeroone_home_color_dynamic,
-                            COLOR_MODE_MONET to R.string.zeroone_home_color_monet,
-                            COLOR_MODE_NEUTRAL to R.string.zeroone_home_color_neutral,
-                            COLOR_MODE_CUSTOM to R.string.zeroone_home_color_custom,
-                        ).forEach { (mode, labelRes) ->
-                            val selected = config.colorMode == mode
-                            Surface(
-                                onClick = {
-                                    haptic(Haptic.TICK)
-                                    onConfigChange(config.copy(colorMode = mode))
-                                },
-                                shape = CircleShape,
-                                color = if (selected) colors.primary else colors.surfaceContainerHighest,
-                            ) {
-                                Text(
-                                    text = stringResource(labelRes),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) colors.onPrimary else colors.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
-                                )
-                            }
-                        }
-                    }
-                    if (config.colorMode == COLOR_MODE_CUSTOM) {
-                        val activeGlobal = config.customColors[GLOBAL_COLOR_KEY] ?: CARD_CUSTOM_SWATCHES.first()
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            CARD_CUSTOM_SWATCHES.forEach { argb ->
-                                val selected = activeGlobal == argb
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(argb))
-                                        .clickable {
-                                            haptic(Haptic.TICK)
-                                            val nextMap = config.customColors.toMutableMap()
-                                            nextMap[GLOBAL_COLOR_KEY] = argb
-                                            onConfigChange(config.copy(customColors = nextMap))
-                                        },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    if (selected) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Check,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 4. Global Icon Badge Shape picker + Icon Packs Theme Store shortcut
+                // 2. All 5 Icon badge shapes + Icon packs shortcut
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = stringResource(R.string.zeroone_home_icon_shape_section),
@@ -1686,7 +2182,7 @@ private fun SettingsLayoutEditorDialog(
                         color = colors.primary,
                     )
                     val shapeItems = listOf(
-                        IconBadgeShape.SCALLOP to R.string.zeroone_icon_shape_scallop,
+                        IconBadgeShape.SCALLOP to R.string.zeroone_home_icon_cookie,
                         IconBadgeShape.CIRCLE to R.string.zeroone_icon_shape_circle,
                         IconBadgeShape.SQUIRCLE to R.string.zeroone_icon_shape_squircle,
                         IconBadgeShape.ROUNDED_SQUARE to R.string.zeroone_icon_shape_rounded,
@@ -1728,7 +2224,6 @@ private fun SettingsLayoutEditorDialog(
                             }
                         }
                     }
-                    // Direct jump to ZeroOne Theme Store & Icon Packs
                     Surface(
                         onClick = {
                             haptic(Haptic.CLICK)
@@ -1739,7 +2234,9 @@ private fun SettingsLayoutEditorDialog(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
@@ -1772,7 +2269,7 @@ private fun SettingsLayoutEditorDialog(
                     }
                 }
 
-                // 5. Header card visibility toggles
+                // 3. Header cards visibility
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = stringResource(R.string.zeroone_home_cards_section),
@@ -1785,7 +2282,9 @@ private fun SettingsLayoutEditorDialog(
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
@@ -1802,7 +2301,9 @@ private fun SettingsLayoutEditorDialog(
                                 )
                             }
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
@@ -1822,7 +2323,7 @@ private fun SettingsLayoutEditorDialog(
                     }
                 }
 
-                // 6. Per-card Arrange, Resize (Tile/Wide), Show/Hide & Custom Color
+                // 4. Per-card arrange, hide, wide & custom color
                 if (config.layoutMode != LAYOUT_LIST && candidates.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
@@ -1848,7 +2349,6 @@ private fun SettingsLayoutEditorDialog(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
-                                        // Show/Hide in Bento toggle
                                         IconButton(
                                             onClick = {
                                                 haptic(Haptic.TICK)
@@ -1865,9 +2365,8 @@ private fun SettingsLayoutEditorDialog(
                                                 modifier = Modifier.size(18.dp),
                                             )
                                         }
-
                                         Text(
-                                            text = card.title,
+                                            text = card.label,
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.Medium,
                                             color = if (shownInBento) colors.onSurface else colors.onSurfaceVariant,
@@ -1875,9 +2374,7 @@ private fun SettingsLayoutEditorDialog(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f),
                                         )
-
                                         if (shownInBento) {
-                                            // Resize pill: Tile (1x1) <-> Wide (Full)
                                             Surface(
                                                 onClick = {
                                                     haptic(Haptic.TICK)
@@ -1899,8 +2396,6 @@ private fun SettingsLayoutEditorDialog(
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                                 )
                                             }
-
-                                            // Per-card color dot (Dynamic vs Custom)
                                             Surface(
                                                 onClick = {
                                                     haptic(Haptic.TICK)
@@ -1923,8 +2418,6 @@ private fun SettingsLayoutEditorDialog(
                                                 }
                                             }
                                         }
-
-                                        // Move Up / Move Down
                                         IconButton(
                                             enabled = idx > 0,
                                             onClick = {
@@ -1986,20 +2479,18 @@ private fun SettingsLayoutEditorDialog(
         },
     )
 
-    // Per-card color picker sub-dialog (Dynamic Auto or Custom swatch)
     val cardForColor = colorPickerCard
     if (cardForColor != null) {
         val currentArgb = config.customColors[cardForColor.key]
         AlertDialog(
             onDismissRequest = { colorPickerCard = null },
             shape = RoundedCornerShape(26.dp),
-            title = { Text(cardForColor.title, fontWeight = FontWeight.Bold) },
+            title = { Text(cardForColor.label, fontWeight = FontWeight.Bold) },
             text = {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    // Auto / Dynamic option
                     Surface(
                         onClick = {
                             haptic(Haptic.TICK)
