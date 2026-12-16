@@ -26,6 +26,7 @@ import android.os.Looper
 import android.os.StatFs
 import android.os.SystemProperties
 import android.provider.Settings
+import android.telephony.NetworkRegistrationInfo
 import android.telephony.TelephonyManager
 import android.text.format.Formatter
 import android.util.TypedValue
@@ -503,19 +504,20 @@ private fun readNetworkStatus(context: Context): Pair<String, String> = runCatch
 
         caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> {
             val tm = context.getSystemService(TelephonyManager::class.java)
+            val isNrConnected = runCatching {
+                tm?.serviceState?.nrState == NetworkRegistrationInfo.NR_STATE_CONNECTED
+            }.getOrDefault(false)
             val dataType = runCatching { tm?.dataNetworkType ?: TelephonyManager.NETWORK_TYPE_UNKNOWN }
                 .getOrDefault(TelephonyManager.NETWORK_TYPE_UNKNOWN)
-            val label = when (dataType) {
-                TelephonyManager.NETWORK_TYPE_NR -> "5G"
-                TelephonyManager.NETWORK_TYPE_LTE,
-                TelephonyManager.NETWORK_TYPE_IWLAN,
-                -> "4G"
-                TelephonyManager.NETWORK_TYPE_HSPAP,
-                TelephonyManager.NETWORK_TYPE_HSPA,
-                TelephonyManager.NETWORK_TYPE_HSDPA,
-                TelephonyManager.NETWORK_TYPE_HSUPA,
-                TelephonyManager.NETWORK_TYPE_UMTS,
-                -> "3G"
+            val label = when {
+                isNrConnected || dataType == TelephonyManager.NETWORK_TYPE_NR -> "5G"
+                dataType == TelephonyManager.NETWORK_TYPE_LTE ||
+                    dataType == TelephonyManager.NETWORK_TYPE_IWLAN -> "4G"
+                dataType == TelephonyManager.NETWORK_TYPE_HSPAP ||
+                    dataType == TelephonyManager.NETWORK_TYPE_HSPA ||
+                    dataType == TelephonyManager.NETWORK_TYPE_HSDPA ||
+                    dataType == TelephonyManager.NETWORK_TYPE_HSUPA ||
+                    dataType == TelephonyManager.NETWORK_TYPE_UMTS -> "3G"
                 else -> "Mobile"
             }
             label to context.getString(R.string.zeroone_home_network_mobile_on)
@@ -751,7 +753,8 @@ fun ZeroOneHomepageDashboard(
                         ),
                         subtext = context.getString(R.string.zeroone_home_display_sub, telemetry.refreshRateHz),
                         icon = if (telemetry.isDarkMode) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
-                        themedIcon = themedBitmap,
+                        // Keep crisp DarkMode/LightMode moon/sun icon on the Display status tile
+                        themedIcon = null,
                         tone = spec.tone,
                         lobes = spec.lobes,
                     )
@@ -760,7 +763,9 @@ fun ZeroOneHomepageDashboard(
         }
 
         val allBentoCandidates = remember(unorderedCandidates, layoutConfig.bentoOrder) {
-            if (layoutConfig.bentoOrder.isEmpty()) {
+            val validKeys = unorderedCandidates.mapTo(HashSet()) { it.key }
+            val isLegacyOrder = layoutConfig.bentoOrder.any { it !in validKeys }
+            if (layoutConfig.bentoOrder.isEmpty() || isLegacyOrder) {
                 unorderedCandidates
             } else {
                 val orderIndex = layoutConfig.bentoOrder.withIndex().associate { it.value to it.index }
@@ -1132,74 +1137,69 @@ private fun DeviceHeroCard(
                 }
             }
 
-            // Minimalist generic phone outline silhouette with ZeroOne "Z" mark
-            GenericDeviceSilhouette(
-                strokeColor = ink.copy(alpha = 0.78f),
-                modifier = Modifier.size(width = 68.dp, height = 104.dp),
+            // Standalone slashed-'0' ZeroOne brand mark (matching the new '0ne' identity)
+            ZeroOneHeroSlashedZeroMark(
+                ringColor = ink.copy(alpha = 0.90f),
+                slashColor = colors.primary,
+                modifier = Modifier.size(width = 66.dp, height = 84.dp),
             )
         }
     }
 }
 
 @Composable
-private fun GenericDeviceSilhouette(
-    strokeColor: Color,
+private fun ZeroOneHeroSlashedZeroMark(
+    ringColor: Color,
+    slashColor: Color,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.matchParentSize()) {
-            val strokePx = 1.6.dp.toPx()
-            val pad = strokePx / 2f
-            drawRoundRect(
-                color = strokeColor,
-                topLeft = Offset(pad, pad),
-                size = Size(size.width - strokePx, size.height - strokePx),
-                cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
-                style = Stroke(width = strokePx),
-            )
-            // Subtle dual camera rings top-left
-            val r = 4.2.dp.toPx()
-            drawCircle(
-                color = strokeColor.copy(alpha = 0.72f),
-                radius = r,
-                center = Offset(14.dp.toPx(), 15.dp.toPx()),
-                style = Stroke(width = 1.2.dp.toPx()),
-            )
-            drawCircle(
-                color = strokeColor.copy(alpha = 0.72f),
-                radius = r,
-                center = Offset(26.dp.toPx(), 15.dp.toPx()),
-                style = Stroke(width = 1.2.dp.toPx()),
-            )
-            // Iconic slashed-'0' ZeroOne emblem in lower center (matching '0ne' identity)
-            val cx = size.width * 0.50f
-            val cy = size.height * 0.67f
-            val rx = size.width * 0.145f
-            val hh = size.height * 0.14f
-            val ringStroke = 2.6.dp.toPx()
-            val slashStroke = 2.4.dp.toPx()
-            // Upper-left half-arc + vertical stem of '0'
+            val w = size.width
+            val h = size.height
+            val cx = w * 0.50f
+            val cy = h * 0.50f
+            val rx = w * 0.28f
+            val hh = h * 0.37f
+            val ringStroke = (w * 0.135f).coerceAtLeast(6.dp.toPx())
+
+            // Upper-left half-arc + left vertical stem of '0' (stops cleanly before slash)
             val pathUl = androidx.compose.ui.graphics.Path().apply {
-                moveTo(cx + rx * 0.55f, cy - hh + rx * 0.12f)
-                cubicTo(cx + rx * 0.15f, cy - hh - rx * 0.08f, cx - rx, cy - hh + rx * 0.15f, cx - rx, cy - hh + rx)
-                lineTo(cx - rx, cy + hh * 0.18f)
+                moveTo(cx + rx * 0.56f, cy - hh + rx * 0.12f)
+                cubicTo(
+                    cx + rx * 0.12f, cy - hh - rx * 0.08f,
+                    cx - rx, cy - hh + rx * 0.18f,
+                    cx - rx, cy - hh + rx,
+                )
+                lineTo(cx - rx, cy + hh * 0.16f)
             }
-            // Lower-right vertical stem + half-arc of '0'
+            // Lower-right vertical stem + bottom half-arc of '0' (starts cleanly after slash)
             val pathLr = androidx.compose.ui.graphics.Path().apply {
-                moveTo(cx + rx, cy - hh * 0.18f)
+                moveTo(cx + rx, cy - hh * 0.16f)
                 lineTo(cx + rx, cy + hh - rx)
-                cubicTo(cx + rx, cy + hh - rx * 0.15f, cx - rx * 0.15f, cy + hh + rx * 0.08f, cx - rx * 0.55f, cy + hh - rx * 0.12f)
+                cubicTo(
+                    cx + rx, cy + hh - rx * 0.18f,
+                    cx - rx * 0.12f, cy + hh + rx * 0.08f,
+                    cx - rx * 0.56f, cy + hh - rx * 0.12f,
+                )
             }
-            drawPath(pathUl, color = strokeColor, style = Stroke(width = ringStroke, cap = StrokeCap.Butt))
-            drawPath(pathLr, color = strokeColor, style = Stroke(width = ringStroke, cap = StrokeCap.Butt))
-            // Diagonal slash cutting cleanly through center
-            drawLine(
-                color = strokeColor,
-                start = Offset(cx - rx * 1.42f, cy + hh * 0.92f),
-                end = Offset(cx + rx * 1.42f, cy - hh * 0.92f),
-                strokeWidth = slashStroke,
-                cap = StrokeCap.Butt,
-            )
+            drawPath(pathUl, color = ringColor, style = Stroke(width = ringStroke, cap = StrokeCap.Butt))
+            drawPath(pathLr, color = ringColor, style = Stroke(width = ringStroke, cap = StrokeCap.Butt))
+
+            // Iconic 45-degree vertical-beveled diagonal Monet slash
+            val halfV = w * 0.105f
+            val sx0 = cx - rx * 1.48f
+            val sx1 = cx + rx * 1.48f
+            val sy0 = cy + rx * 1.48f
+            val sy1 = cy - rx * 1.48f
+            val slashPath = androidx.compose.ui.graphics.Path().apply {
+                moveTo(sx0, sy0 + halfV)
+                lineTo(sx0, sy0 - halfV)
+                lineTo(sx1, sy1 - halfV)
+                lineTo(sx1, sy1 + halfV)
+                close()
+            }
+            drawPath(slashPath, color = slashColor)
         }
     }
 }
@@ -1279,11 +1279,53 @@ private fun ZeroOneHubJoinedCard(
     }
 }
 
-@Composable
-private fun settingsTone(tone: ExpressiveTone): TonePair {
-    val background = rememberPageBackground()
-    val base = rememberTonePair(tone)
-    return remember(base, background) { separateFromBackground(base, background) }
+/**
+ * Calm, editorial tonal card palette for the 4 Live Status Bento cards.
+ * Never flips hue by +180 deg against Monet backgrounds (which previously turned blue into olive);
+ * instead keeps exact semantic hues (Blue/Network, Emerald/Battery, Amber/Storage, Violet/Display)
+ * at balanced deep-tinted dark surfaces or soft pastel light surfaces with WCAG-safe contrast.
+ */
+private fun semanticStatusTone(hue: Float, background: Color, isDark: Boolean): TonePair {
+    val darkPage = isDark || background.luminance() < 0.18f
+    val sat = if (darkPage) 0.36f else 0.42f
+    val lightness = if (darkPage) 0.165f else 0.90f
+    var container = hsl(hue, sat, lightness)
+    val minContrast = if (darkPage) 1.32f else 1.15f
+    var l = lightness
+    while (contrast(container, background) < minContrast) {
+        val next = (l + if (darkPage) 0.01f else -0.01f).coerceIn(if (darkPage) 0.14f else 0.78f, if (darkPage) 0.24f else 0.92f)
+        if (next == l) break
+        l = next
+        container = hsl(hue, sat, l)
+    }
+    val badge = if (darkPage) {
+        hsl(hue, (sat + 0.08f).coerceAtMost(0.55f), (l + 0.11f).coerceAtMost(0.32f))
+    } else {
+        lerp(container, Color.White, 0.70f)
+    }
+    val onContainer = readableOn(
+        if (darkPage) hsl(hue, 0.25f, 0.93f) else hsl(hue, 0.55f, 0.16f),
+        container,
+        minRatio = 7.0f,
+    )
+    val accent = readableOn(
+        if (darkPage) hsl(hue, 0.78f, 0.78f) else hsl(hue, 0.72f, 0.34f),
+        container,
+        minRatio = 4.8f,
+    )
+    val onBadge = readableOn(
+        if (darkPage) accent else hsl(hue, 0.72f, 0.32f),
+        badge,
+        minRatio = 4.5f,
+    )
+    return TonePair(
+        container = container,
+        onContainer = onContainer,
+        supporting = readableOn(onContainer.copy(alpha = 0.74f), container, minRatio = 4.5f),
+        badge = badge,
+        onBadge = onBadge,
+        accent = accent,
+    )
 }
 
 @Composable
@@ -1302,7 +1344,12 @@ private fun resolveCardTone(
         }
     }
     return when (config.colorMode) {
-        COLOR_MODE_MONET -> settingsTone(ExpressiveTone.PRIMARY)
+        COLOR_MODE_MONET -> {
+            val monetHue = remember(colors.primary) { colors.primary.toHsl().hue }
+            remember(monetHue, background, isDark) {
+                semanticStatusTone(monetHue, background, isDark)
+            }
+        }
         COLOR_MODE_NEUTRAL -> remember(colors, isDark) {
             TonePair(
                 container = if (isDark) colors.surfaceContainerHigh else colors.surfaceContainerLowest,
@@ -1319,7 +1366,23 @@ private fun resolveCardTone(
                 customToneForColor(Color(globalArgb), background, isDark)
             }
         }
-        else -> settingsTone(defaultTone)
+        else -> {
+            val semanticHue = when (cardKey) {
+                "top_level_network" -> 218f // Calm Cobalt Blue
+                "top_level_battery" -> 150f // Calm Emerald Green
+                "top_level_storage" -> 36f  // Calm Warm Amber
+                "top_level_display" -> 274f // Calm Soft Violet
+                else -> when (defaultTone) {
+                    ExpressiveTone.MINT -> 150f
+                    ExpressiveTone.AMBER -> 36f
+                    ExpressiveTone.TERTIARY -> 274f
+                    else -> 218f
+                }
+            }
+            remember(semanticHue, background, isDark) {
+                semanticStatusTone(semanticHue, background, isDark)
+            }
+        }
     }
 }
 
@@ -1485,31 +1548,27 @@ private fun separateFromBackground(base: TonePair, background: Color): TonePair 
 private fun StatusCardIcon(
     model: StatusBentoModel,
     tone: TonePair,
-    sizeDp: Int = 32,
+    sizeDp: Int = 36,
 ) {
     val bmp = model.themedIcon
-    Box(
-        modifier = Modifier
-            .size(sizeDp.dp)
-            .clip(CircleShape)
-            .background(tone.badge),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (bmp != null) {
-            Icon(
-                painter = BitmapPainter(bmp),
-                contentDescription = null,
-                tint = tone.onBadge,
-                modifier = Modifier.size((sizeDp * 0.56f).dp),
-            )
-        } else {
-            Icon(
-                imageVector = model.icon,
-                contentDescription = null,
-                tint = tone.onBadge,
-                modifier = Modifier.size((sizeDp * 0.56f).dp),
-            )
-        }
+    if (bmp != null) {
+        CookieIconBadge(
+            painter = BitmapPainter(bmp),
+            containerColor = tone.badge,
+            iconTint = tone.onBadge,
+            lobes = model.lobes,
+            size = sizeDp.dp,
+            iconSize = (sizeDp * 0.52f).dp,
+        )
+    } else {
+        CookieIconBadge(
+            icon = model.icon,
+            containerColor = tone.badge,
+            iconTint = tone.onBadge,
+            lobes = model.lobes,
+            size = sizeDp.dp,
+            iconSize = (sizeDp * 0.52f).dp,
+        )
     }
 }
 
@@ -1569,7 +1628,7 @@ private fun StatusBentoCard(
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(6.dp))
-                StatusCardIcon(model = model, tone = tone, sizeDp = if (compact) 28 else 32)
+                StatusCardIcon(model = model, tone = tone, sizeDp = if (compact) 32 else 36)
             }
 
             Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
