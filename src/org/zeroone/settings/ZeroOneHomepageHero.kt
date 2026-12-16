@@ -1280,14 +1280,31 @@ private fun ZeroOneHubJoinedCard(
 }
 
 /**
- * Calm, editorial tonal card palette for the 4 Live Status Bento cards.
- * Never flips hue by +180 deg against Monet backgrounds (which previously turned blue into olive);
- * instead keeps exact semantic hues (Blue/Network, Emerald/Battery, Amber/Storage, Violet/Display)
- * at balanced deep-tinted dark surfaces or soft pastel light surfaces with WCAG-safe contrast.
+ * Material 3 style color harmonization: shifts [anchorHue] gently toward [seedHue] along the
+ * shortest wheel arc (capped at +/-15 deg, matching M3 Blend.harmonize) and scales chroma down
+ * gracefully when the user's wallpaper is monochrome/neutral so cards stay cohesive with any
+ * Monet palette without ever inverting or losing their semantic identity.
  */
-private fun semanticStatusTone(hue: Float, background: Color, isDark: Boolean): TonePair {
+private fun harmonizeHue(anchorHue: Float, seedHue: Float, seedSat: Float): Float {
+    if (seedSat < 0.06f) return anchorHue
+    val diff = ((seedHue - anchorHue + 540f) % 360f) - 180f
+    val shift = (diff * 0.35f).coerceIn(-15f, 15f)
+    return ((anchorHue + shift) % 360f + 360f) % 360f
+}
+
+/**
+ * Calm, editorial tonal card palette for the 4 Live Status Bento cards.
+ * Keeps recognizable semantic hues (Blue/Network, Emerald/Battery, Amber/Storage, Violet/Display)
+ * harmonized gently toward the active Monet primary color at WCAG-safe contrast in both themes.
+ */
+private fun semanticStatusTone(
+    hue: Float,
+    background: Color,
+    isDark: Boolean,
+    chromaScale: Float = 1.0f,
+): TonePair {
     val darkPage = isDark || background.luminance() < 0.18f
-    val sat = if (darkPage) 0.36f else 0.42f
+    val sat = (if (darkPage) 0.36f else 0.42f) * chromaScale.coerceIn(0.42f, 1.08f)
     val lightness = if (darkPage) 0.165f else 0.90f
     var container = hsl(hue, sat, lightness)
     val minContrast = if (darkPage) 1.32f else 1.15f
@@ -1299,22 +1316,23 @@ private fun semanticStatusTone(hue: Float, background: Color, isDark: Boolean): 
         container = hsl(hue, sat, l)
     }
     val badge = if (darkPage) {
-        hsl(hue, (sat + 0.08f).coerceAtMost(0.55f), (l + 0.11f).coerceAtMost(0.32f))
+        hsl(hue, (sat + 0.08f * chromaScale).coerceAtMost(0.55f), (l + 0.11f).coerceAtMost(0.32f))
     } else {
         lerp(container, Color.White, 0.70f)
     }
     val onContainer = readableOn(
-        if (darkPage) hsl(hue, 0.25f, 0.93f) else hsl(hue, 0.55f, 0.16f),
+        if (darkPage) hsl(hue, 0.25f * chromaScale, 0.93f) else hsl(hue, 0.55f * chromaScale, 0.16f),
         container,
         minRatio = 7.0f,
     )
     val accent = readableOn(
-        if (darkPage) hsl(hue, 0.78f, 0.78f) else hsl(hue, 0.72f, 0.34f),
+        if (darkPage) hsl(hue, (0.78f * chromaScale).coerceIn(0.24f, 0.82f), 0.78f)
+        else hsl(hue, (0.72f * chromaScale).coerceIn(0.24f, 0.78f), 0.34f),
         container,
         minRatio = 4.8f,
     )
     val onBadge = readableOn(
-        if (darkPage) accent else hsl(hue, 0.72f, 0.32f),
+        if (darkPage) accent else hsl(hue, (0.72f * chromaScale).coerceIn(0.24f, 0.78f), 0.32f),
         badge,
         minRatio = 4.5f,
     )
@@ -1343,11 +1361,16 @@ private fun resolveCardTone(
             customToneForColor(Color(perCardArgb), background, isDark)
         }
     }
+    val seedHsl = remember(colors.primary) { colors.primary.toHsl() }
+    val chromaScale = if (seedHsl.saturation < 0.20f) {
+        0.46f + (seedHsl.saturation / 0.20f).coerceIn(0f, 1f) * 0.54f
+    } else {
+        1.0f
+    }
     return when (config.colorMode) {
         COLOR_MODE_MONET -> {
-            val monetHue = remember(colors.primary) { colors.primary.toHsl().hue }
-            remember(monetHue, background, isDark) {
-                semanticStatusTone(monetHue, background, isDark)
+            remember(seedHsl.hue, chromaScale, background, isDark) {
+                semanticStatusTone(seedHsl.hue, background, isDark, chromaScale = chromaScale)
             }
         }
         COLOR_MODE_NEUTRAL -> remember(colors, isDark) {
@@ -1367,20 +1390,23 @@ private fun resolveCardTone(
             }
         }
         else -> {
-            val semanticHue = when (cardKey) {
-                "top_level_network" -> 218f // Calm Cobalt Blue
-                "top_level_battery" -> 150f // Calm Emerald Green
-                "top_level_storage" -> 36f  // Calm Warm Amber
-                "top_level_display" -> 274f // Calm Soft Violet
+            val anchorHue = when (cardKey) {
+                "top_level_network" -> 218f // Cobalt Blue
+                "top_level_battery" -> 148f // Emerald Green
+                "top_level_storage" -> 38f  // Warm Amber
+                "top_level_display" -> 274f // Soft Violet
                 else -> when (defaultTone) {
-                    ExpressiveTone.MINT -> 150f
-                    ExpressiveTone.AMBER -> 36f
+                    ExpressiveTone.MINT -> 148f
+                    ExpressiveTone.AMBER -> 38f
                     ExpressiveTone.TERTIARY -> 274f
                     else -> 218f
                 }
             }
-            remember(semanticHue, background, isDark) {
-                semanticStatusTone(semanticHue, background, isDark)
+            val harmonizedHue = remember(anchorHue, seedHsl.hue, seedHsl.saturation) {
+                harmonizeHue(anchorHue, seedHsl.hue, seedHsl.saturation)
+            }
+            remember(harmonizedHue, chromaScale, background, isDark) {
+                semanticStatusTone(harmonizedHue, background, isDark, chromaScale = chromaScale)
             }
         }
     }
@@ -1999,15 +2025,25 @@ private fun SettingsLayoutLivePreview(
     val heroTint = colors.primaryContainer.copy(alpha = if (isDark) 0.55f else 0.85f)
     val customSeed = Color(config.customColors[GLOBAL_COLOR_KEY] ?: CARD_CUSTOM_SWATCHES.first())
 
+    val seedHsl = remember(colors.primary) { colors.primary.toHsl() }
+    val chromaScale = if (seedHsl.saturation < 0.20f) {
+        0.46f + (seedHsl.saturation / 0.20f).coerceIn(0f, 1f) * 0.54f
+    } else {
+        1.0f
+    }
     fun previewTileColor(idx: Int): Color = when (config.colorMode) {
         COLOR_MODE_NEUTRAL -> colors.surfaceContainerHigh
-        COLOR_MODE_MONET -> colors.primaryContainer.copy(alpha = if (isDark) 0.42f else 0.72f)
+        COLOR_MODE_MONET -> hsl(seedHsl.hue, (if (isDark) 0.36f else 0.42f) * chromaScale, if (isDark) 0.20f else 0.88f)
         COLOR_MODE_CUSTOM -> customSeed.copy(alpha = if (isDark) 0.34f else 0.22f)
-        else -> when (idx % 4) {
-            0 -> colors.primaryContainer.copy(alpha = if (isDark) 0.48f else 0.75f)
-            1 -> Color(0xFF1F4E3D).copy(alpha = if (isDark) 0.65f else 0.24f)
-            2 -> Color(0xFF5A4018).copy(alpha = if (isDark) 0.65f else 0.24f)
-            else -> colors.tertiaryContainer.copy(alpha = if (isDark) 0.52f else 0.75f)
+        else -> {
+            val anchor = when (idx % 4) {
+                0 -> 218f
+                1 -> 148f
+                2 -> 38f
+                else -> 274f
+            }
+            val h = harmonizeHue(anchor, seedHsl.hue, seedHsl.saturation)
+            hsl(h, (if (isDark) 0.36f else 0.42f) * chromaScale, if (isDark) 0.20f else 0.88f)
         }
     }
 
