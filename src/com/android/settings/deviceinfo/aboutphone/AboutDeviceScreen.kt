@@ -21,6 +21,12 @@ import android.text.format.Formatter
 import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -30,6 +36,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -47,10 +54,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -59,6 +69,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -68,9 +79,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -105,18 +118,16 @@ import java.io.FileReader
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.zeroone.settings.ZeroOneHubLink
-import org.zeroone.support.expressive.ConnectedGroup
-import org.zeroone.support.expressive.ExpressiveChip
-import org.zeroone.support.expressive.ExpressiveTone
 import org.zeroone.support.expressive.Haptic
+import org.zeroone.support.expressive.LocalAnimationsEnabled
 import org.zeroone.support.expressive.ZeroOneExpressiveTheme
-import org.zeroone.support.expressive.connectedItemShape
 import org.zeroone.support.expressive.expressiveSquish
 import org.zeroone.support.expressive.rememberHaptic
-import org.zeroone.support.expressive.rememberTonePair
 
 private const val PROP_ZEROONE_VERSION = "ro.zeroone.version"
 private const val PROP_ZEROONE_RELEASE_TYPE = "ro.zeroone.releasetype"
@@ -156,6 +167,67 @@ fun createAboutDeviceComposeView(
                 actions = actions,
             )
         }
+    }
+}
+
+@Immutable
+private data class AboutSerenePalette(
+    val isDark: Boolean,
+    val canvas: Color,
+    val card: Color,
+    val well: Color,
+    val wellElevated: Color,
+    val heroStart: Color,
+    val heroEnd: Color,
+    val heroOnContent: Color,
+    val heroPillBg: Color,
+    val tonalOrb: Color,
+    val okDot: Color,
+)
+
+private fun buildAboutSerenePalette(scheme: ColorScheme, dark: Boolean): AboutSerenePalette {
+    return if (dark) {
+        val canvas = lerp(Color(0xFF0A0C0E), scheme.surface, 0.25f)
+        val card = lerp(Color(0xFF121619), scheme.surfaceContainerLow, 0.45f)
+        val well = lerp(Color(0xFF181D21), scheme.surfaceContainerHigh, 0.45f)
+        val wellElevated = lerp(Color(0xFF1F262B), scheme.surfaceContainerHighest, 0.45f)
+        val heroStart = lerp(scheme.primaryContainer, canvas, 0.18f)
+        val heroEnd = lerp(scheme.primaryContainer, canvas, 0.56f)
+        val tonalOrb = lerp(scheme.primaryContainer, card, 0.45f)
+        AboutSerenePalette(
+            isDark = true,
+            canvas = canvas,
+            card = card,
+            well = well,
+            wellElevated = wellElevated,
+            heroStart = heroStart,
+            heroEnd = heroEnd,
+            heroOnContent = Color(0xFFF0F4F5),
+            heroPillBg = Color.Black.copy(alpha = 0.34f),
+            tonalOrb = tonalOrb,
+            okDot = Color(0xFF6EE7A0),
+        )
+    } else {
+        val canvas = scheme.surfaceContainer
+        val card = scheme.surfaceContainerLowest
+        val well = scheme.surfaceContainerLow
+        val wellElevated = scheme.surfaceContainerHigh
+        val heroStart = lerp(scheme.primaryContainer, Color.White, 0.08f)
+        val heroEnd = lerp(scheme.primaryContainer, scheme.surfaceContainerLow, 0.28f)
+        val tonalOrb = scheme.primaryContainer.copy(alpha = 0.58f)
+        AboutSerenePalette(
+            isDark = false,
+            canvas = canvas,
+            card = card,
+            well = well,
+            wellElevated = wellElevated,
+            heroStart = heroStart,
+            heroEnd = heroEnd,
+            heroOnContent = scheme.onPrimaryContainer,
+            heroPillBg = Color.White.copy(alpha = 0.66f),
+            tonalOrb = tonalOrb,
+            okDot = Color(0xFF15803D),
+        )
     }
 }
 
@@ -220,10 +292,25 @@ private fun AboutDeviceScreen(
     val data = snapshot ?: remember(context) { readFastPlaceholder(context) }
     val colors = MaterialTheme.colorScheme
     val isDark = isSystemInDarkTheme()
+    val serene = remember(colors, isDark) { buildAboutSerenePalette(colors, isDark) }
+
+    val zeroOneSummary = formatZeroOneSummary(data)
+    val patchSummary = buildString {
+        append(data.securityPatch)
+        if (data.vendorSecurityPatch.isNotBlank()) {
+            append(" · ")
+            append(
+                stringResource(
+                    R.string.about_bento_vendor_patch_suffix,
+                    data.vendorSecurityPatch,
+                ),
+            )
+        }
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = colors.surfaceContainer,
+        color = serene.canvas,
     ) {
         Column(
             modifier = Modifier
@@ -233,61 +320,37 @@ private fun AboutDeviceScreen(
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // 1. Editorial Hero Banner with diagonal stripe pattern, Official pill & big version numeral
-            AboutEditorialHero(
+            // 1. Serene Silk-Wave Hero Banner with integrated Android / Patch / Kernel frosted glass stats
+            AboutSilkWaveHero(
                 data = data,
+                serene = serene,
                 onRenameClick = {
                     if (data.canEditDeviceName) {
                         haptic(Haptic.CLICK)
                         showRenameDialog = true
                     }
                 },
+                onAndroidClick = {
+                    haptic(Haptic.CLICK)
+                    launchSubSetting(
+                        context,
+                        FirmwareVersionSettings::class.java.name,
+                        R.string.firmware_version,
+                    )
+                },
+                onPatchClick = {
+                    haptic(Haptic.CLICK)
+                    actions.onSecurityPatchClick()
+                },
+                onKernelClick = {
+                    haptic(Haptic.CLICK)
+                    showFullKernel = !showFullKernel
+                },
             )
 
-            // 2. Three Tonal Quick-Stat Pills (Android / Patch / Kernel)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                AboutStatPill(
-                    value = data.androidVersion,
-                    label = stringResource(R.string.about_bento_metric_android),
-                    tone = ExpressiveTone.PRIMARY,
-                    onClick = {
-                        haptic(Haptic.CLICK)
-                        launchSubSetting(
-                            context,
-                            FirmwareVersionSettings::class.java.name,
-                            R.string.firmware_version,
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                AboutStatPill(
-                    value = data.securityPatchMonthShort.ifBlank { "--" },
-                    label = stringResource(R.string.about_bento_metric_patch),
-                    tone = ExpressiveTone.MINT,
-                    onClick = {
-                        haptic(Haptic.CLICK)
-                        actions.onSecurityPatchClick()
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                AboutStatPill(
-                    value = data.kernelMajorMinor,
-                    label = stringResource(R.string.about_bento_metric_kernel),
-                    tone = ExpressiveTone.TERTIARY,
-                    onClick = {
-                        haptic(Haptic.CLICK)
-                        showFullKernel = !showFullKernel
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            // 3. Action Pills Row: Copy info & Open Hub
+            // 2. Borderless Action Pills Row: Copy info & ZeroOne Hub
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -295,13 +358,13 @@ private fun AboutDeviceScreen(
                 HeroActionPill(
                     label = stringResource(R.string.zeroone_about_copy_info),
                     icon = Icons.Rounded.ContentCopy,
-                    containerColor = if (isDark) colors.surfaceContainerHigh else colors.surfaceContainerLowest,
+                    containerColor = serene.card,
                     contentColor = colors.onSurface,
                     onClick = {
                         haptic(Haptic.CONFIRM)
                         val summaryText = buildString {
                             appendLine("Device: ${data.deviceName} (${Build.MODEL} / ${Build.DEVICE})")
-                            appendLine("ZeroOne OS: ${formatZeroOneSummary(data)}")
+                            appendLine("ZeroOne OS: $zeroOneSummary")
                             appendLine("Android: ${data.androidVersion}")
                             if (data.securityPatch.isNotBlank()) {
                                 appendLine("Security Patch: ${data.securityPatch}")
@@ -321,7 +384,9 @@ private fun AboutDeviceScreen(
                             if (data.displayResolution.isNotBlank()) {
                                 val disp = if (data.displayRefreshRate.isNotBlank()) {
                                     "${data.displayResolution} · ${data.displayRefreshRate}"
-                                } else data.displayResolution
+                                } else {
+                                    data.displayResolution
+                                }
                                 appendLine("Display: $disp")
                             }
                         }.trim()
@@ -342,185 +407,198 @@ private fun AboutDeviceScreen(
                 )
             }
 
-            // 4. 2x2 Hardware Spec Cards (clean typographic grid)
-            AboutHardwareGrid(
-                data = data,
-                onOpenHardware = {
-                    haptic(Haptic.CLICK)
-                    launchSubSetting(
-                        context,
-                        HardwareInfoFragment::class.java.name,
-                        R.string.model_info,
-                    )
-                },
-                onOpenStorage = {
-                    haptic(Haptic.CLICK)
-                    launchStorageSettings(context)
-                },
-                onCopySpec = { label, value ->
-                    haptic(Haptic.CONFIRM)
-                    copyToClipboard(context, label, value)
-                },
-            )
-
-            // 5. Full-width Storage Bar Card
-            AboutStorageBarCard(
-                usedLabel = data.usedStorageFormatted,
-                totalLabel = data.totalStorageFormatted,
-                fraction = data.storageUsedFraction,
-                onClick = {
-                    haptic(Haptic.CLICK)
-                    launchStorageSettings(context)
-                },
-            )
-
-            // 6. SOFTWARE Connected Group (with dedicated circular Copy buttons on Kernel & Build number)
-            val hasPatch = data.securityPatch.isNotBlank()
-            val hasMaintainer = data.maintainer.isNotBlank()
-            val softwareCount = 4 + (if (hasPatch) 1 else 0) + (if (hasMaintainer) 1 else 0)
-            var swIdx = 0
-            val zeroOneSummary = formatZeroOneSummary(data)
-            val patchSummary = buildString {
-                append(data.securityPatch)
-                if (data.vendorSecurityPatch.isNotBlank()) {
-                    append(" · ")
-                    append(
-                        stringResource(
-                            R.string.about_bento_vendor_patch_suffix,
-                            data.vendorSecurityPatch,
-                        ),
-                    )
-                }
-            }
-
-            ConnectedGroup(label = stringResource(R.string.about_bento_section_software_short)) {
-                AboutInfoRow(
-                    title = stringResource(R.string.zeroone_about_zeroone_version),
-                    summary = zeroOneSummary,
-                    index = swIdx++,
-                    count = softwareCount,
-                    onClick = { runCatching { context.startActivity(ZeroOneHubLink.intent("about")) } },
-                    onLongClick = {
-                        copyToClipboard(
-                            context,
-                            context.getString(R.string.zeroone_about_zeroone_version),
-                            zeroOneSummary,
-                        )
-                    },
-                )
-                AboutInfoRow(
-                    title = stringResource(R.string.firmware_version),
-                    summary = data.androidVersion,
-                    index = swIdx++,
-                    count = softwareCount,
-                    onClick = {
+            // 3. Hardware & Internal Storage unified inside one Serene 28dp card
+            AboutSereneSectionCard(
+                title = stringResource(R.string.about_bento_section_hardware),
+                icon = Icons.Rounded.Memory,
+                badge = Build.DEVICE,
+                serene = serene,
+            ) {
+                AboutHardwareGrid(
+                    data = data,
+                    serene = serene,
+                    onOpenHardware = {
+                        haptic(Haptic.CLICK)
                         launchSubSetting(
                             context,
-                            FirmwareVersionSettings::class.java.name,
-                            R.string.firmware_version,
+                            HardwareInfoFragment::class.java.name,
+                            R.string.model_info,
                         )
                     },
+                    onOpenStorage = {
+                        haptic(Haptic.CLICK)
+                        launchStorageSettings(context)
+                    },
+                    onCopySpec = { label, value ->
+                        haptic(Haptic.CONFIRM)
+                        copyToClipboard(context, label, value)
+                    },
                 )
-                if (hasPatch) {
-                    AboutInfoRow(
-                        title = stringResource(R.string.security_patch),
-                        summary = patchSummary,
-                        index = swIdx++,
-                        count = softwareCount,
-                        onClick = { actions.onSecurityPatchClick() },
+                Spacer(Modifier.height(10.dp))
+                AboutStorageBarWell(
+                    usedLabel = data.usedStorageFormatted,
+                    totalLabel = data.totalStorageFormatted,
+                    fraction = data.storageUsedFraction,
+                    serene = serene,
+                    onClick = {
+                        haptic(Haptic.CLICK)
+                        launchStorageSettings(context)
+                    },
+                )
+            }
+
+            // 4. Software card with borderless tonal well rows & dedicated circular copy orbs
+            AboutSereneSectionCard(
+                title = stringResource(R.string.about_bento_section_software_short),
+                icon = Icons.Rounded.Code,
+                badge = data.releaseType.takeIf { it.isNotBlank() }?.let { raw ->
+                    if (raw.equals("OFFICIAL", ignoreCase = true)) {
+                        stringResource(R.string.about_bento_official_badge)
+                    } else {
+                        raw.replaceFirstChar {
+                            if (it.isLowerCase()) it.titlecase(Locale.US) else it.toString()
+                        }
+                    }
+                },
+                serene = serene,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    AboutWellRow(
+                        title = stringResource(R.string.zeroone_about_zeroone_version),
+                        summary = zeroOneSummary,
+                        serene = serene,
+                        onClick = { runCatching { context.startActivity(ZeroOneHubLink.intent("about")) } },
                         onLongClick = {
                             copyToClipboard(
                                 context,
-                                context.getString(R.string.security_patch),
-                                patchSummary,
+                                context.getString(R.string.zeroone_about_zeroone_version),
+                                zeroOneSummary,
                             )
                         },
                     )
-                }
-                AboutInfoRow(
-                    title = stringResource(R.string.kernel_version),
-                    summary = if (showFullKernel) data.kernelFull else data.kernelShort,
-                    monoSummary = true,
-                    index = swIdx++,
-                    count = softwareCount,
-                    onClick = { showFullKernel = !showFullKernel },
-                    onCopyClick = {
-                        copyToClipboard(
-                            context,
-                            context.getString(R.string.kernel_version),
-                            data.kernelFull,
-                        )
-                    },
-                )
-                AboutInfoRow(
-                    title = stringResource(R.string.build_number),
-                    summary = data.buildNumber,
-                    badge = if (data.devOptionsEnabled) {
-                        stringResource(R.string.about_bento_dev_enabled_badge)
-                    } else null,
-                    monoSummary = true,
-                    index = swIdx++,
-                    count = softwareCount,
-                    // Preserves 7-tap Developer Options unlock on the row itself!
-                    onClick = {
-                        actions.onBuildNumberClick()
-                        resumeTick += 1
-                    },
-                    // Separate circular Copy button so copying never blocks 7-tap.
-                    onCopyClick = {
-                        copyToClipboard(
-                            context,
-                            context.getString(R.string.build_number),
-                            data.buildNumber,
-                        )
-                    },
-                )
-                if (hasMaintainer) {
-                    AboutInfoRow(
-                        title = stringResource(R.string.about_bento_maintainer_title),
-                        summary = data.maintainer,
-                        index = swIdx,
-                        count = softwareCount,
+                    AboutWellRow(
+                        title = stringResource(R.string.firmware_version),
+                        summary = data.androidVersion,
+                        serene = serene,
                         onClick = {
-                            haptic(Haptic.CONFIRM)
+                            launchSubSetting(
+                                context,
+                                FirmwareVersionSettings::class.java.name,
+                                R.string.firmware_version,
+                            )
+                        },
+                    )
+                    if (data.securityPatch.isNotBlank()) {
+                        AboutWellRow(
+                            title = stringResource(R.string.security_patch),
+                            summary = patchSummary,
+                            serene = serene,
+                            onClick = { actions.onSecurityPatchClick() },
+                            onLongClick = {
+                                copyToClipboard(
+                                    context,
+                                    context.getString(R.string.security_patch),
+                                    patchSummary,
+                                )
+                            },
+                        )
+                    }
+                    AboutWellRow(
+                        title = stringResource(R.string.kernel_version),
+                        summary = if (showFullKernel) data.kernelFull else data.kernelShort,
+                        monoSummary = true,
+                        maxLines = if (showFullKernel) 5 else 2,
+                        serene = serene,
+                        onClick = { showFullKernel = !showFullKernel },
+                        onCopyClick = {
                             copyToClipboard(
                                 context,
-                                context.getString(R.string.about_bento_maintainer_title),
-                                data.maintainer,
+                                context.getString(R.string.kernel_version),
+                                data.kernelFull,
                             )
                         },
                     )
+                    AboutWellRow(
+                        title = stringResource(R.string.build_number),
+                        summary = data.buildNumber,
+                        badge = if (data.devOptionsEnabled) {
+                            stringResource(R.string.about_bento_dev_enabled_badge)
+                        } else {
+                            null
+                        },
+                        monoSummary = true,
+                        serene = serene,
+                        // Preserves 7-tap Developer Options unlock on the row itself!
+                        onClick = {
+                            actions.onBuildNumberClick()
+                            resumeTick += 1
+                        },
+                        // Dedicated circular Copy orb so copying never interferes with 7-tap.
+                        onCopyClick = {
+                            copyToClipboard(
+                                context,
+                                context.getString(R.string.build_number),
+                                data.buildNumber,
+                            )
+                        },
+                    )
+                    if (data.maintainer.isNotBlank()) {
+                        AboutWellRow(
+                            title = stringResource(R.string.about_bento_maintainer_title),
+                            summary = data.maintainer,
+                            serene = serene,
+                            onClick = {
+                                haptic(Haptic.CONFIRM)
+                                copyToClipboard(
+                                    context,
+                                    context.getString(R.string.about_bento_maintainer_title),
+                                    data.maintainer,
+                                )
+                            },
+                            onCopyClick = {
+                                copyToClipboard(
+                                    context,
+                                    context.getString(R.string.about_bento_maintainer_title),
+                                    data.maintainer,
+                                )
+                            },
+                        )
+                    }
                 }
             }
 
-            // 7. MORE Connected Group (Status & Legal)
-            ConnectedGroup(label = stringResource(R.string.about_bento_section_more)) {
-                AboutInfoRow(
-                    title = stringResource(R.string.about_bento_status_title),
-                    summary = stringResource(R.string.about_bento_status_summary),
-                    index = 0,
-                    count = 2,
-                    onClick = {
-                        launchSubSetting(
-                            context,
-                            MyDeviceInfoFragment::class.java.name,
-                            R.string.about_bento_status_title,
-                        )
-                    },
-                )
-                AboutInfoRow(
-                    title = stringResource(R.string.legal_information),
-                    summary = stringResource(R.string.about_bento_legal_summary),
-                    index = 1,
-                    count = 2,
-                    onClick = {
-                        launchSubSetting(
-                            context,
-                            LegalSettings::class.java.name,
-                            R.string.legal_information,
-                        )
-                    },
-                )
+            // 5. More card (Status & Legal)
+            AboutSereneSectionCard(
+                title = stringResource(R.string.about_bento_section_more),
+                icon = Icons.Rounded.Shield,
+                serene = serene,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    AboutWellRow(
+                        title = stringResource(R.string.about_bento_status_title),
+                        summary = stringResource(R.string.about_bento_status_summary),
+                        serene = serene,
+                        onClick = {
+                            launchSubSetting(
+                                context,
+                                MyDeviceInfoFragment::class.java.name,
+                                R.string.about_bento_status_title,
+                            )
+                        },
+                    )
+                    AboutWellRow(
+                        title = stringResource(R.string.legal_information),
+                        summary = stringResource(R.string.about_bento_legal_summary),
+                        serene = serene,
+                        onClick = {
+                            launchSubSetting(
+                                context,
+                                LegalSettings::class.java.name,
+                                R.string.legal_information,
+                            )
+                        },
+                    )
+                }
             }
         }
     }
@@ -540,65 +618,153 @@ private fun AboutDeviceScreen(
 }
 
 @Composable
-private fun AboutEditorialHero(
+private fun AboutSilkWaveBackdrop(
+    isDark: Boolean,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val phase = if (animationsEnabled) {
+        val transition = rememberInfiniteTransition(label = "about_silk_waves")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 8500, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "about_silk_phase",
+        ).value
+    } else {
+        0f
+    }
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val drift1 = sin(phase) * h * 0.045f
+        val drift2 = sin(phase + 2.1f) * h * 0.055f
+        val drift3 = sin(phase + 4.2f) * h * 0.035f
+
+        val strokeAlpha1 = if (isDark) 0.34f else 0.24f
+        val strokeAlpha2 = if (isDark) 0.24f else 0.16f
+        val veilColor = if (isDark) accentColor else Color.White
+        val veilAlpha = if (isDark) 0.15f else 0.38f
+
+        val strokeBrush1 = Brush.horizontalGradient(
+            0f to Color.Transparent,
+            0.5f to accentColor.copy(alpha = strokeAlpha1),
+            1f to Color.Transparent,
+        )
+        val strokeBrush2 = Brush.horizontalGradient(
+            0f to Color.Transparent,
+            0.5f to accentColor.copy(alpha = strokeAlpha2),
+            1f to Color.Transparent,
+        )
+        val veilBrush = Brush.horizontalGradient(
+            0f to Color.Transparent,
+            0.5f to veilColor.copy(alpha = veilAlpha),
+            1f to Color.Transparent,
+        )
+
+        val p1 = Path().apply {
+            moveTo(-w * 0.06f, h * 0.47f + drift1)
+            cubicTo(
+                w * 0.17f, h * 0.23f - drift1,
+                w * 0.37f, h * 0.66f + drift2,
+                w * 0.57f, h * 0.43f - drift1 * 0.6f,
+            )
+            cubicTo(
+                w * 0.74f, h * 0.23f + drift2,
+                w * 0.88f, h * 0.58f - drift1,
+                w * 1.06f, h * 0.40f + drift1,
+            )
+        }
+        val p2 = Path().apply {
+            moveTo(-w * 0.06f, h * 0.53f + drift2)
+            cubicTo(
+                w * 0.22f, h * 0.70f - drift2,
+                w * 0.41f, h * 0.23f + drift1,
+                w * 0.63f, h * 0.51f - drift2 * 0.7f,
+            )
+            cubicTo(
+                w * 0.80f, h * 0.68f + drift1,
+                w * 0.92f, h * 0.34f - drift2,
+                w * 1.06f, h * 0.48f + drift2,
+            )
+        }
+        val veil = Path().apply {
+            moveTo(-w * 0.06f, h * 0.42f + drift3)
+            cubicTo(
+                w * 0.25f, h * 0.61f - drift3,
+                w * 0.46f, h * 0.33f + drift1 * 0.7f,
+                w * 0.68f, h * 0.56f - drift3,
+            )
+            cubicTo(
+                w * 0.84f, h * 0.69f + drift3,
+                w * 0.95f, h * 0.43f - drift1 * 0.5f,
+                w * 1.06f, h * 0.52f + drift3,
+            )
+            lineTo(w * 1.06f, h)
+            lineTo(-w * 0.06f, h)
+            close()
+        }
+
+        drawPath(veil, brush = veilBrush)
+        drawPath(p2, brush = strokeBrush2, style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(p1, brush = strokeBrush1, style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round))
+    }
+}
+
+@Composable
+private fun AboutSilkWaveHero(
     data: AboutDeviceSnapshot,
+    serene: AboutSerenePalette,
     onRenameClick: () -> Unit,
+    onAndroidClick: () -> Unit,
+    onPatchClick: () -> Unit,
+    onKernelClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val isDark = isSystemInDarkTheme()
     val isOfficial = data.releaseType.equals("OFFICIAL", ignoreCase = true)
-    val heroStart = if (isDark) {
-        lerp(colors.surfaceContainerHigh, colors.primaryContainer, 0.45f)
-    } else {
-        colors.primaryContainer
-    }
-    val heroEnd = if (isDark) {
-        lerp(colors.surfaceContainer, colors.primaryContainer, 0.25f)
-    } else {
-        colors.secondaryContainer
-    }
-    val ink = if (isDark) colors.onSurface else colors.onPrimaryContainer
-    val stripeColor = ink.copy(alpha = if (isDark) 0.06f else 0.08f)
-    val officialBg = if (isDark) Color(0xFF1A3A28) else Color(0xFFD8F3E1)
-    val officialFg = if (isDark) Color(0xFF6EE7A0) else Color(0xFF15733D)
+    val ink = serene.heroOnContent
     val majorVer = remember(data.zeroOneVersion) {
         Regex("^\\d+").find(data.zeroOneVersion)?.value ?: data.androidVersion
     }
+    val deviceMeta = remember(data.maintainer) {
+        buildString {
+            append(Build.MODEL)
+            append(" · ")
+            append(Build.DEVICE)
+            if (data.maintainer.isNotBlank()) {
+                append(" · ")
+                append(data.maintainer)
+            }
+        }
+    }
 
     Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = heroStart,
+        shape = RoundedCornerShape(32.dp),
+        color = Color.Transparent,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Brush.linearGradient(listOf(heroStart, heroEnd))),
+                .background(Brush.verticalGradient(listOf(serene.heroStart, serene.heroEnd))),
         ) {
-            // Subtle architectural diagonal stripes on the right half
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val stripeWidth = 10.dp.toPx()
-                val gap = 22.dp.toPx()
-                var x = size.width * 0.45f
-                while (x < size.width + size.height) {
-                    drawLine(
-                        color = stripeColor,
-                        start = Offset(x, -20f),
-                        end = Offset(x + size.height * 0.85f, size.height + 20f),
-                        strokeWidth = stripeWidth,
-                    )
-                    x += gap
-                }
-            }
+            AboutSilkWaveBackdrop(
+                isDark = serene.isDark,
+                accentColor = colors.primary,
+                modifier = Modifier.matchParentSize(),
+            )
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 166.dp)
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
+                    .padding(20.dp),
             ) {
-                // Top row: ZEROONE OS + Official/Build badge
+                // Top row: ZEROONE OS brand tag + frosted Official glass chip
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -618,26 +784,27 @@ private fun AboutEditorialHero(
                             text = "ZEROONE OS",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.6.sp,
-                            color = ink.copy(alpha = 0.82f),
+                            letterSpacing = 1.4.sp,
+                            color = ink.copy(alpha = 0.88f),
                         )
                     }
+
                     if (data.releaseType.isNotBlank()) {
                         Surface(
                             shape = CircleShape,
-                            color = if (isOfficial) officialBg else colors.surfaceContainerHighest,
+                            color = serene.heroPillBg,
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 if (isOfficial) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = officialFg,
-                                        modifier = Modifier.size(13.dp),
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(serene.okDot),
                                     )
                                 }
                                 Text(
@@ -649,17 +816,17 @@ private fun AboutEditorialHero(
                                         }
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isOfficial) officialFg else colors.onSurfaceVariant,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ink,
                                 )
                             }
                         }
                     }
                 }
 
-                Spacer(Modifier.height(34.dp))
+                Spacer(Modifier.height(28.dp))
 
-                // Bottom row: Editable Device Name + Model/Codename on left, large OS version numeral on right
+                // Main row: Editable Device Name + Model/Codename/Maintainer on left, large OS numeral on right
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Bottom,
@@ -667,11 +834,11 @@ private fun AboutEditorialHero(
                 ) {
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable(enabled = data.canEditDeviceName, onClick = onRenameClick)
@@ -680,7 +847,7 @@ private fun AboutEditorialHero(
                             Text(
                                 text = data.deviceName,
                                 style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                                 color = ink,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -690,13 +857,13 @@ private fun AboutEditorialHero(
                                 Icon(
                                     imageVector = Icons.Rounded.Edit,
                                     contentDescription = stringResource(R.string.about_bento_tap_to_rename),
-                                    tint = ink.copy(alpha = 0.60f),
+                                    tint = ink.copy(alpha = 0.58f),
                                     modifier = Modifier.size(16.dp),
                                 )
                             }
                         }
                         Text(
-                            text = "${Build.MODEL} · ${Build.DEVICE}",
+                            text = deviceMeta,
                             style = MaterialTheme.typography.bodySmall,
                             color = ink.copy(alpha = 0.72f),
                             maxLines = 1,
@@ -710,9 +877,39 @@ private fun AboutEditorialHero(
                         text = majorVer,
                         fontSize = 46.sp,
                         lineHeight = 46.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-1.5).sp,
-                        color = colors.primary.copy(alpha = if (isDark) 0.90f else 0.85f),
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-1.8).sp,
+                        color = colors.primary,
+                    )
+                }
+
+                Spacer(Modifier.height(18.dp))
+
+                // 3 Frosted Glass Stat Tiles integrated inside the Hero (Android / Patch / Kernel)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    HeroStatTile(
+                        value = data.androidVersion,
+                        label = stringResource(R.string.about_bento_metric_android),
+                        serene = serene,
+                        onClick = onAndroidClick,
+                        modifier = Modifier.weight(1f),
+                    )
+                    HeroStatTile(
+                        value = data.securityPatchMonthShort.ifBlank { "--" },
+                        label = stringResource(R.string.about_bento_metric_patch),
+                        serene = serene,
+                        onClick = onPatchClick,
+                        modifier = Modifier.weight(1f),
+                    )
+                    HeroStatTile(
+                        value = data.kernelMajorMinor,
+                        label = stringResource(R.string.about_bento_metric_kernel),
+                        serene = serene,
+                        onClick = onKernelClick,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -721,38 +918,37 @@ private fun AboutEditorialHero(
 }
 
 @Composable
-private fun AboutStatPill(
+private fun HeroStatTile(
     value: String,
     label: String,
-    tone: ExpressiveTone,
+    serene: AboutSerenePalette,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tonePair = rememberTonePair(tone)
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        color = tonePair.container,
-        modifier = modifier.expressiveSquish(scaleDown = 0.96f),
+        shape = RoundedCornerShape(18.dp),
+        color = serene.heroPillBg,
+        modifier = modifier.expressiveSquish(scaleDown = 0.95f),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = tonePair.accent,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = serene.heroOnContent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = tonePair.supporting,
+                color = serene.heroOnContent.copy(alpha = 0.68f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -761,8 +957,79 @@ private fun AboutStatPill(
 }
 
 @Composable
+private fun AboutSereneSectionCard(
+    title: String,
+    icon: ImageVector,
+    serene: AboutSerenePalette,
+    badge: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = serene.card,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(serene.tonalOrb),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (!badge.isNullOrBlank()) {
+                    Surface(
+                        shape = CircleShape,
+                        color = serene.tonalOrb,
+                    ) {
+                        Text(
+                            text = badge,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            content()
+        }
+    }
+}
+
+@Composable
 private fun AboutHardwareGrid(
     data: AboutDeviceSnapshot,
+    serene: AboutSerenePalette,
     onOpenHardware: () -> Unit,
     onOpenStorage: () -> Unit,
     onCopySpec: (String, String) -> Unit,
@@ -790,18 +1057,20 @@ private fun AboutHardwareGrid(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            HardwareSpecTile(
+            HardwareSpecWell(
                 title = procTitle,
                 value = data.socLabel,
                 subtitle = Build.HARDWARE,
+                serene = serene,
                 onClick = onOpenHardware,
                 onLongClick = { onCopySpec(procTitle, data.socLabel) },
                 modifier = Modifier.weight(1f),
             )
-            HardwareSpecTile(
+            HardwareSpecWell(
                 title = memTitle,
                 value = memValue,
                 subtitle = memSub,
+                serene = serene,
                 onClick = onOpenStorage,
                 onLongClick = { onCopySpec(memTitle, "$memValue · $memSub") },
                 modifier = Modifier.weight(1f),
@@ -811,18 +1080,20 @@ private fun AboutHardwareGrid(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            HardwareSpecTile(
+            HardwareSpecWell(
                 title = dispTitle,
                 value = dispValue,
                 subtitle = dispSub,
+                serene = serene,
                 onClick = onOpenHardware,
                 onLongClick = { onCopySpec(dispTitle, "$dispValue · $dispSub") },
                 modifier = Modifier.weight(1f),
             )
-            HardwareSpecTile(
+            HardwareSpecWell(
                 title = batTitle,
                 value = batValue,
                 subtitle = stringResource(R.string.about_bento_battery_rated),
+                serene = serene,
                 onClick = onOpenHardware,
                 onLongClick = { onCopySpec(batTitle, batValue) },
                 modifier = Modifier.weight(1f),
@@ -833,22 +1104,22 @@ private fun AboutHardwareGrid(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun HardwareSpecTile(
+private fun HardwareSpecWell(
     title: String,
     value: String,
     subtitle: String,
+    serene: AboutSerenePalette,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val isDark = isSystemInDarkTheme()
-    val bg = if (isDark) colors.surfaceContainerHigh else colors.surfaceContainerLowest
+    val shape = RoundedCornerShape(20.dp)
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = bg,
+        shape = shape,
+        color = serene.well,
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
+            .clip(shape)
             .expressiveSquish(scaleDown = 0.96f)
             .combinedClickable(
                 onClick = onClick,
@@ -858,8 +1129,8 @@ private fun HardwareSpecTile(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(
                 text = title,
@@ -870,8 +1141,8 @@ private fun HardwareSpecTile(
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
                 color = colors.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -916,11 +1187,11 @@ private fun HeroActionPill(
                 tint = contentColor,
                 modifier = Modifier.size(17.dp),
             )
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -930,28 +1201,27 @@ private fun HeroActionPill(
 }
 
 @Composable
-private fun AboutStorageBarCard(
+private fun AboutStorageBarWell(
     usedLabel: String,
     totalLabel: String,
     fraction: Float,
+    serene: AboutSerenePalette,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val isDark = isSystemInDarkTheme()
-    val bg = if (isDark) colors.surfaceContainerHigh else colors.surfaceContainerLowest
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(22.dp),
-        color = bg,
+        shape = RoundedCornerShape(20.dp),
+        color = serene.well,
         modifier = Modifier
             .fillMaxWidth()
-            .expressiveSquish(scaleDown = 0.97f),
+            .expressiveSquish(scaleDown = 0.98f),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 15.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -960,8 +1230,9 @@ private fun AboutStorageBarCard(
             ) {
                 Text(
                     text = stringResource(R.string.storage_settings),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
                 )
                 Row(
                     verticalAlignment = Alignment.Bottom,
@@ -969,8 +1240,8 @@ private fun AboutStorageBarCard(
                 ) {
                     Text(
                         text = usedLabel,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
                         color = colors.onSurface,
                     )
                     Text(
@@ -983,14 +1254,14 @@ private fun AboutStorageBarCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(6.dp)
+                    .height(7.dp)
                     .clip(CircleShape)
-                    .background(colors.surfaceContainerHighest),
+                    .background(serene.wellElevated),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(fraction.coerceIn(0.03f, 1f))
-                        .height(6.dp)
+                        .height(7.dp)
                         .clip(CircleShape)
                         .background(colors.primary),
                 )
@@ -999,29 +1270,27 @@ private fun AboutStorageBarCard(
     }
 }
 
-/** Clean connected row for About phone with optional dedicated circular Copy button. */
+/** Borderless serene well row for About phone with optional dedicated circular Copy orb. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AboutInfoRow(
+private fun AboutWellRow(
     title: String,
     summary: String,
-    index: Int,
-    count: Int,
+    serene: AboutSerenePalette,
     onClick: () -> Unit,
     badge: String? = null,
     monoSummary: Boolean = false,
+    maxLines: Int = 2,
     onLongClick: (() -> Unit)? = null,
     onCopyClick: (() -> Unit)? = null,
 ) {
     val haptic = rememberHaptic()
     val colors = MaterialTheme.colorScheme
-    val isDark = isSystemInDarkTheme()
-    val bg = if (isDark) colors.surfaceContainerHigh else colors.surfaceContainerLowest
-    val shape = connectedItemShape(index, count)
+    val shape = RoundedCornerShape(20.dp)
 
     Surface(
         shape = shape,
-        color = bg,
+        color = serene.well,
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
@@ -1041,28 +1310,35 @@ private fun AboutInfoRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 64.dp)
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .defaultMinSize(minHeight = 60.dp)
+                .padding(horizontal = 15.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
                         color = colors.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     if (!badge.isNullOrBlank()) {
-                        Spacer(Modifier.width(8.dp))
-                        ExpressiveChip(
-                            label = badge,
-                            containerColor = colors.primaryContainer,
-                            contentColor = colors.onPrimaryContainer,
-                        )
+                        Spacer(Modifier.width(7.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = serene.tonalOrb,
+                        ) {
+                            Text(
+                                text = badge,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.primary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(2.dp))
@@ -1074,7 +1350,7 @@ private fun AboutInfoRow(
                         MaterialTheme.typography.bodySmall
                     },
                     color = colors.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = maxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -1088,15 +1364,17 @@ private fun AboutInfoRow(
                         onCopyClick()
                     },
                     shape = CircleShape,
-                    color = colors.surfaceContainerHighest,
-                    modifier = Modifier.size(36.dp),
+                    color = serene.wellElevated,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .expressiveSquish(scaleDown = 0.90f),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.ContentCopy,
                             contentDescription = stringResource(R.string.zeroone_about_copy_info),
                             tint = colors.primary,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(15.dp),
                         )
                     }
                 }
@@ -1105,7 +1383,7 @@ private fun AboutInfoRow(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                     contentDescription = null,
                     tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(19.dp),
                 )
             }
         }
@@ -1128,7 +1406,7 @@ private fun RenameDeviceDialog(
         title = {
             Text(
                 text = stringResource(R.string.my_device_info_device_name_preference_title),
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
             )
         },
         text = {
@@ -1138,7 +1416,7 @@ private fun RenameDeviceDialog(
                     onValueChange = { text = it },
                     singleLine = true,
                     isError = !valid,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (!valid) {

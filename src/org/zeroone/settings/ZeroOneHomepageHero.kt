@@ -32,6 +32,12 @@ import android.text.format.Formatter
 import android.util.TypedValue
 import android.view.Display
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -119,8 +125,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.compositeOver
@@ -148,8 +156,10 @@ import com.android.settings.core.SubSettingLauncher
 import com.android.settings.deviceinfo.aboutphone.AboutDevice
 import java.text.SimpleDateFormat
 import java.util.Locale
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.zeroone.support.expressive.ConnectedGroup
@@ -160,6 +170,7 @@ import org.zeroone.support.expressive.ExpressiveTone
 import org.zeroone.support.expressive.Haptic
 import org.zeroone.support.expressive.IconBadgeShape
 import org.zeroone.support.expressive.KEY_ICON_BADGE_SHAPE
+import org.zeroone.support.expressive.LocalAnimationsEnabled
 import org.zeroone.support.expressive.LocalIconBadgeShape
 import org.zeroone.support.expressive.TonePair
 import org.zeroone.support.expressive.ZeroOneExpressiveTheme
@@ -1044,14 +1055,19 @@ private fun DeviceHeroCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val isDark = isSystemInDarkTheme()
-    val container = if (isDark) {
-        lerp(colors.surfaceContainerHigh, colors.primaryContainer, 0.42f)
+    val heroStart = if (isDark) {
+        lerp(colors.primaryContainer, lerp(Color(0xFF0A0C0E), colors.surface, 0.25f), 0.18f)
     } else {
-        colors.primaryContainer
+        lerp(colors.primaryContainer, Color.White, 0.08f)
     }
-    val ink = if (isDark) colors.onSurface else colors.onPrimaryContainer
+    val heroEnd = if (isDark) {
+        lerp(colors.primaryContainer, lerp(Color(0xFF0A0C0E), colors.surface, 0.25f), 0.56f)
+    } else {
+        lerp(colors.primaryContainer, colors.surfaceContainerLow, 0.28f)
+    }
+    val ink = if (isDark) Color(0xFFF0F4F5) else colors.onPrimaryContainer
     val subInk = ink.copy(alpha = 0.72f)
-    val greenOk = if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D)
+    val greenOk = if (isDark) Color(0xFF6EE7A0) else Color(0xFF15803D)
     val shape = if (joinedBottom) {
         RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
     } else {
@@ -1062,89 +1078,185 @@ private fun DeviceHeroCard(
         telemetry.zeroOneVersion,
         telemetry.androidVersion,
     )
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val phase = if (animationsEnabled) {
+        val transition = rememberInfiniteTransition(label = "home_silk_waves")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 8500, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "home_silk_phase",
+        ).value
+    } else {
+        0f
+    }
 
     Surface(
         onClick = onClick,
         shape = shape,
-        color = container,
+        color = Color.Transparent,
         modifier = Modifier
             .fillMaxWidth()
             .semantics { contentDescription = "${telemetry.deviceName}, $subtitle" },
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                .background(Brush.verticalGradient(listOf(heroStart, heroEnd))),
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                Text(
-                    text = telemetry.deviceName,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+                val drift1 = sin(phase) * h * 0.05f
+                val drift2 = sin(phase + 2.1f) * h * 0.06f
+                val drift3 = sin(phase + 4.2f) * h * 0.04f
+
+                val strokeAlpha1 = if (isDark) 0.30f else 0.22f
+                val strokeAlpha2 = if (isDark) 0.20f else 0.14f
+                val veilColor = if (isDark) colors.primary else Color.White
+                val veilAlpha = if (isDark) 0.14f else 0.36f
+
+                val strokeBrush1 = Brush.horizontalGradient(
+                    0f to Color.Transparent,
+                    0.5f to colors.primary.copy(alpha = strokeAlpha1),
+                    1f to Color.Transparent,
                 )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = subInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                val strokeBrush2 = Brush.horizontalGradient(
+                    0f to Color.Transparent,
+                    0.5f to colors.primary.copy(alpha = strokeAlpha2),
+                    1f to Color.Transparent,
                 )
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        tint = greenOk,
-                        modifier = Modifier.size(14.dp),
+                val veilBrush = Brush.horizontalGradient(
+                    0f to Color.Transparent,
+                    0.5f to veilColor.copy(alpha = veilAlpha),
+                    1f to Color.Transparent,
+                )
+
+                val p1 = Path().apply {
+                    moveTo(-w * 0.06f, h * 0.50f + drift1)
+                    cubicTo(
+                        w * 0.18f, h * 0.24f - drift1,
+                        w * 0.38f, h * 0.72f + drift2,
+                        w * 0.58f, h * 0.45f - drift1 * 0.6f,
                     )
+                    cubicTo(
+                        w * 0.75f, h * 0.22f + drift2,
+                        w * 0.89f, h * 0.62f - drift1,
+                        w * 1.06f, h * 0.42f + drift1,
+                    )
+                }
+                val p2 = Path().apply {
+                    moveTo(-w * 0.06f, h * 0.58f + drift2)
+                    cubicTo(
+                        w * 0.22f, h * 0.76f - drift2,
+                        w * 0.42f, h * 0.24f + drift1,
+                        w * 0.64f, h * 0.55f - drift2 * 0.7f,
+                    )
+                    cubicTo(
+                        w * 0.80f, h * 0.72f + drift1,
+                        w * 0.92f, h * 0.36f - drift2,
+                        w * 1.06f, h * 0.52f + drift2,
+                    )
+                }
+                val veil = Path().apply {
+                    moveTo(-w * 0.06f, h * 0.44f + drift3)
+                    cubicTo(
+                        w * 0.26f, h * 0.64f - drift3,
+                        w * 0.48f, h * 0.35f + drift1 * 0.7f,
+                        w * 0.70f, h * 0.58f - drift3,
+                    )
+                    cubicTo(
+                        w * 0.85f, h * 0.72f + drift3,
+                        w * 0.95f, h * 0.46f - drift1 * 0.5f,
+                        w * 1.06f, h * 0.55f + drift3,
+                    )
+                    lineTo(w * 1.06f, h)
+                    lineTo(-w * 0.06f, h)
+                    close()
+                }
+                drawPath(veil, brush = veilBrush)
+                drawPath(p2, brush = strokeBrush2, style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(p1, brush = strokeBrush1, style = Stroke(width = 2.0.dp.toPx(), cap = StrokeCap.Round))
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
                     Text(
-                        text = stringResource(R.string.zeroone_home_status_up_to_date),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = greenOk,
+                        text = telemetry.deviceName,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                }
-                if (telemetry.patchLabel.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = subInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(8.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Shield,
+                            imageVector = Icons.Rounded.Check,
                             contentDescription = null,
-                            tint = subInk,
-                            modifier = Modifier.size(13.dp),
+                            tint = greenOk,
+                            modifier = Modifier.size(14.dp),
                         )
                         Text(
-                            text = stringResource(R.string.zeroone_home_status_patch, telemetry.patchLabel),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = subInk,
+                            text = stringResource(R.string.zeroone_home_status_up_to_date),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = greenOk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    if (telemetry.patchLabel.isNotBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Shield,
+                                contentDescription = null,
+                                tint = subInk,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.zeroone_home_status_patch, telemetry.patchLabel),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = subInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
-            }
 
-            // Standalone slashed-'0' ZeroOne brand mark (matching the new '0ne' identity)
-            ZeroOneHeroSlashedZeroMark(
-                ringColor = ink.copy(alpha = 0.90f),
-                slashColor = colors.primary,
-                modifier = Modifier.size(width = 66.dp, height = 84.dp),
-            )
+                // Standalone slashed-'0' ZeroOne brand mark (matching the '0ne' identity)
+                ZeroOneHeroSlashedZeroMark(
+                    ringColor = ink.copy(alpha = 0.90f),
+                    slashColor = colors.primary,
+                    modifier = Modifier.size(width = 66.dp, height = 84.dp),
+                )
+            }
         }
     }
 }
