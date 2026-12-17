@@ -44,9 +44,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -879,7 +881,7 @@ fun ZeroOneHomepageDashboard(
                                 )
                             } else {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     row.cards.forEach { card ->
@@ -891,7 +893,7 @@ fun ZeroOneHomepageDashboard(
                                                 haptic(Haptic.CLICK)
                                                 state.onItemClick(card.key)
                                             },
-                                            modifier = Modifier.weight(1f),
+                                            modifier = Modifier.weight(1f).fillMaxHeight(),
                                         )
                                     }
                                     repeat(columns - row.cards.size) {
@@ -1613,9 +1615,9 @@ private fun StatusBentoCard(
         baseRadius = if (compact) 22.dp else 26.dp,
     )
     val minHeight = when {
-        compact -> 108.dp
-        config.cardSize == CARD_SIZE_LARGE -> 154.dp
-        else -> 132.dp
+        compact -> 120.dp
+        config.cardSize == CARD_SIZE_LARGE -> 162.dp
+        else -> 142.dp
     }
 
     Surface(
@@ -1635,6 +1637,7 @@ private fun StatusBentoCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight()
                 .defaultMinSize(minHeight = minHeight)
                 .padding(horizontal = if (compact) 14.dp else 16.dp, vertical = if (compact) 12.dp else 15.dp),
             verticalArrangement = Arrangement.SpaceBetween,
