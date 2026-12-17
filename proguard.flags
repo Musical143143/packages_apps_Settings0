@@ -83,3 +83,6 @@
 
 # Locale Picker
 -keep class com.google.android.settings.**
+
+# TensorFlow Lite runtime (JNI callbacks for ZeroOne Lock Studio AI segmentation)
+-keep class org.tensorflow.lite.** { *; }

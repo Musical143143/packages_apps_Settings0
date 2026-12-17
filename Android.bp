@@ -228,6 +228,15 @@ android_app {
         // ZeroOne Hub (packages/apps/ZeroOneHub), built in as part of Settings
         "ZeroOneHub-lib",
     ],
+    jni_libs: [
+        // Native runtime for ZeroOne Lock Studio on-device AI subject segmentation (U2-Net-P)
+        "libtensorflowlite_jni",
+    ],
+    aaptflags: [
+        // Keep TFLite models uncompressed inside APK for zero-copy mmap inference
+        "-0",
+        ".tflite",
+    ],
     uses_libs: ["org.apache.http.legacy"],
     use_resource_processor: true,
     resource_dirs: [],
