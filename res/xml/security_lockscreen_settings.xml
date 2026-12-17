@@ -23,6 +23,12 @@
     <PreferenceCategory
         android:key="lockscreen_what_to_show"
         android:title="@string/lockscreen_settings_what_to_show_category">
+        <Preference
+            android:key="zeroone_lock_studio"
+            android:title="@string/zeroone_lock_studio_title"
+            android:summary="@string/zeroone_lock_studio_summary"
+            settings:controller="com.android.settings.display.LockStudioPreferenceController" />
+
         <com.android.settings.RestrictedListPreference
             android:key="security_setting_lock_screen_notif"
             android:title="@string/lock_screen_notifications_title"

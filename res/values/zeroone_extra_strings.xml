@@ -43,6 +43,10 @@
     <!-- About Device - Custom firmware version display -->
     <string name="about_device_firmware_version" translatable="false">Android 17</string>
 
+    <!-- ZeroOne Lock Studio shortcut in Display > Lock screen -->
+    <string name="zeroone_lock_studio_title">ZeroOne Lock Studio</string>
+    <string name="zeroone_lock_studio_summary">Clock Maker, AGSL shaders, 3D Depth &amp; parallax</string>
+
     <!-- Ambient wake -->
     <string name="doze_gesture_ambient_title">Show Ambient</string>
     <string name="doze_gesture_ambient_summary">Show Ambient Display instead of fully waking the screen up</string>
