@@ -43,7 +43,10 @@ public class ZeroOneOfficialBannerController extends BasePreferenceController {
     public int getAvailabilityStatus() {
         String mAvailable = SystemProperties.get(KEY_ZEROONE_VERSION_PROP,
                 mContext.getString(R.string.unknown));
-        String maintainer = mContext.getString(R.string.zeroone_maintainer);
+        String maintainer = mContext.getString(R.string.zeroone_maintainer).trim();
+        if (TextUtils.isEmpty(maintainer)) {
+            maintainer = SystemProperties.get("ro.zeroone.maintainer", "").trim();
+        }
         // Only show banner when build is official and device tree set a maintainer (non-empty)
         if (("Official".equals(mAvailable) || "OFFICIAL".equals(mAvailable))
                 && !TextUtils.isEmpty(maintainer)) {

@@ -20,6 +20,7 @@ import android.graphics.drawable.BitmapDrawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemProperties;
 import android.text.TextUtils;
 import android.util.Log;
 import android.util.TypedValue;
@@ -171,7 +172,10 @@ public class ZeroOneHeaderPreferenceController extends BasePreferenceController
     }
 
     private String getMaintainerLabel() {
-        String maintainer = mContext.getString(R.string.zeroone_maintainer);
+        String maintainer = mContext.getString(R.string.zeroone_maintainer).trim();
+        if (TextUtils.isEmpty(maintainer)) {
+            maintainer = SystemProperties.get("ro.zeroone.maintainer", "").trim();
+        }
         if (TextUtils.isEmpty(maintainer)) {
             maintainer = mContext.getString(R.string.zeroone_maintainer_unofficial);
         }

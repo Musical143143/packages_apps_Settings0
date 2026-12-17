@@ -121,6 +121,7 @@ import org.zeroone.support.expressive.rememberTonePair
 private const val PROP_ZEROONE_VERSION = "ro.zeroone.version"
 private const val PROP_ZEROONE_RELEASE_TYPE = "ro.zeroone.releasetype"
 private const val PROP_ZEROONE_BUILD_VARIANT = "ro.zeroone.build.variant"
+private const val PROP_ZEROONE_MAINTAINER = "ro.zeroone.maintainer"
 private const val PROP_VENDOR_SECURITY_PATCH = "ro.vendor.build.security_patch"
 private const val PROP_BUILD_DATE_UTC = "ro.build.date.utc"
 
@@ -1195,7 +1196,9 @@ private fun readFastPlaceholder(context: Context): AboutDeviceSnapshot {
     val romGb = SpecUtils.getTotalInternalMemorySize()
     val maintainer = runCatching {
         context.getString(R.string.zeroone_maintainer).trim()
-    }.getOrDefault("")
+    }.getOrDefault("").ifEmpty {
+        SystemProperties.get(PROP_ZEROONE_MAINTAINER, "").trim()
+    }
     val kernelShort = DeviceInfoUtils.getFormattedKernelVersion(context)
     val (dispRes, dispHz) = readDisplayParts(context)
     return AboutDeviceSnapshot(
