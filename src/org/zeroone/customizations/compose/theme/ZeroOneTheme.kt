@@ -21,7 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Matches ZeroEngine, LunarisDolby, and ZeroLauncher on onyx so the system apps share one family.
+// Matches ZeroEngine, ZeroDolby, and ZeroLauncher on onyx so the system apps share one family.
 private val ExpressiveShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
