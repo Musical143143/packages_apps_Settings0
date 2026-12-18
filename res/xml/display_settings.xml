@@ -163,6 +163,13 @@
             settings:requiresConfig="@*lineageos.platform:bool/config_enableLiveDisplay"
             settings:requiresFeature="lineagehardware:FEATURE_DISPLAY_MODES" />
 
+        <SwitchPreferenceCompat
+            android:key="dolby_vision_enable"
+            android:title="@string/zeroone_dolby_vision_title"
+            android:summary="@string/zeroone_dolby_vision_summary"
+            settings:controller="com.android.settings.display.DolbyVisionPreferenceController"
+            settings:keywords="@string/zeroone_dolby_vision_keywords"/>
+
         <Preference
             android:fragment="com.android.settings.display.ColorContrastFragment"
             android:key="color_contrast"
