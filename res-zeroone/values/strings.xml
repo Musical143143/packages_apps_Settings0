@@ -77,6 +77,7 @@
     <string name="zeroone_about_storage_used_of">of %1$s used</string>
     <string name="zeroone_about_imei_hold">Tap to view</string>
     <string name="zeroone_about_zeroone_version">ZeroOne version</string>
+    <string name="zeroone_about_updates_summary">Check for ZeroOne updates</string>
     <string name="zeroone_about_copied_toast">Device info copied</string>
 
     <!-- Settings homepage composition & icon badge shape editor -->

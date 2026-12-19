@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.StatFs
 import android.os.SystemProperties
+import android.os.UserManager
 import android.provider.Settings
 import android.text.BidiFormatter
 import android.text.format.DateFormat
@@ -110,6 +111,7 @@ import com.android.settings.core.SubSettingLauncher
 import com.android.settings.deviceinfo.StorageDashboardFragment
 import com.android.settings.deviceinfo.firmwareversion.FirmwareVersionSettings
 import com.android.settings.deviceinfo.hardwareinfo.HardwareInfoFragment
+import com.android.settings.system.SystemUpdateRepository
 import com.android.settings.wifi.tether.WifiDeviceNameTextValidator
 import com.android.settingslib.DeviceInfoUtils
 import com.android.settingslib.development.DevelopmentSettingsEnabler
@@ -476,6 +478,22 @@ private fun AboutDeviceScreen(
                             )
                         },
                     )
+                    // The Updater, as System > System updates opens it (only for the admin user)
+                    val updaterIntent = remember {
+                        if (context.getSystemService(UserManager::class.java)?.isAdminUser == true) {
+                            SystemUpdateRepository(context).getSystemUpdateIntent()
+                        } else {
+                            null
+                        }
+                    }
+                    if (updaterIntent != null) {
+                        AboutWellRow(
+                            title = stringResource(R.string.system_update_settings_list_item_title),
+                            summary = stringResource(R.string.zeroone_about_updates_summary),
+                            serene = serene,
+                            onClick = { runCatching { context.startActivity(updaterIntent) } },
+                        )
+                    }
                     AboutWellRow(
                         title = stringResource(R.string.firmware_version),
                         summary = data.androidVersion,
