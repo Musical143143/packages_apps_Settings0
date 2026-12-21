@@ -50,4 +50,10 @@
     <string name="zeroone_charging_history_summary_last">Last: %1$s peak · %2$s · %3$d min</string>
     <string name="zeroone_charging_history_summary_live">Charging now · %1$s peak · %2$s · %3$d min</string>
     <string name="zeroone_charging_history_keywords">charging, history, watt, power, temperature, battery, thermal</string>
+
+    <!-- Battery: idle drain & deep sleep shortcut -->
+    <string name="zeroone_idle_drain_title">Idle drain &amp; deep sleep</string>
+    <string name="zeroone_idle_drain_summary">Monitor screen-off battery drain and deep sleep ratio</string>
+    <string name="zeroone_idle_drain_summary_last">Last: %1$s · %2$d%% deep sleep</string>
+    <string name="zeroone_idle_drain_keywords">idle, drain, deep sleep, standby, overnight, battery</string>
 </resources>

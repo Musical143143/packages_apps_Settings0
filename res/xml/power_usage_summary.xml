@@ -84,6 +84,14 @@
             settings:keywords="@string/zeroone_charging_history_keywords"
             settings:controller="com.android.settings.fuelgauge.ChargingHistoryPreferenceController" />
 
+        <!-- Idle drain & deep sleep -->
+        <Preference
+            android:key="zeroone_idle_drain"
+            android:title="@string/zeroone_idle_drain_title"
+            android:summary="@string/zeroone_idle_drain_summary"
+            settings:keywords="@string/zeroone_idle_drain_keywords"
+            settings:controller="com.android.settings.fuelgauge.IdleDrainPreferenceController" />
+
         <!-- Charging control -->
         <lineageos.preference.LineagePartsPreference
             android:key="charging_control"

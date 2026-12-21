@@ -15,4 +15,10 @@
     <string name="zeroone_charging_history_summary_last">Terakhir: puncak %1$s · %2$s · %3$d mnt</string>
     <string name="zeroone_charging_history_summary_live">Sedang mengisi · puncak %1$s · %2$s · %3$d mnt</string>
     <string name="zeroone_charging_history_keywords">pengisian, cas, riwayat, watt, daya, suhu, baterai, termal</string>
+
+    <!-- Battery: idle drain & deep sleep shortcut -->
+    <string name="zeroone_idle_drain_title">Idle drain &amp; deep sleep</string>
+    <string name="zeroone_idle_drain_summary">Pantau konsumsi baterai layar mati dan rasio deep sleep</string>
+    <string name="zeroone_idle_drain_summary_last">Terakhir: %1$s · %2$d%% deep sleep</string>
+    <string name="zeroone_idle_drain_keywords">idle, drain, deep sleep, siaga, semalaman, baterai</string>
 </resources>
