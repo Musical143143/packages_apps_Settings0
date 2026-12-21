@@ -1264,29 +1264,3 @@ internal fun HeaderSize.displayName(): String = when (this) {
 
 internal fun HomepageLayout.inheritedColorLabel(): String =
     if (iconColor != null) "page colour" else "theme accent"
-
-/**
- * A wrapping row of single-select chips. Used for the tile size, icon position and Google icon
- * pickers in the homepage editor sheet.
- */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
-@Composable
-internal fun <T> ChipOptions(
-    options: List<T>,
-    selected: T,
-    labelOf: (T) -> String,
-    onSelect: (T) -> Unit,
-) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        options.forEach { option ->
-            FilterChip(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                label = { Text(labelOf(option)) },
-            )
-        }
-    }
-}
