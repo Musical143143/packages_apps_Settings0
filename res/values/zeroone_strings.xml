@@ -43,4 +43,11 @@
     <string name="zeroone_dolby_vision_title">Dolby Vision</string>
     <string name="zeroone_dolby_vision_summary">Allow apps to play Dolby Vision HDR video</string>
     <string name="zeroone_dolby_vision_keywords">dolby vision, hdr, color, video</string>
+
+    <!-- Battery: charging history shortcut -->
+    <string name="zeroone_charging_history_title">Charging history</string>
+    <string name="zeroone_charging_history_summary">Track power delivery, battery temperature, and duration</string>
+    <string name="zeroone_charging_history_summary_last">Last: %1$s peak · %2$s · %3$d min</string>
+    <string name="zeroone_charging_history_summary_live">Charging now · %1$s peak · %2$s · %3$d min</string>
+    <string name="zeroone_charging_history_keywords">charging, history, watt, power, temperature, battery, thermal</string>
 </resources>

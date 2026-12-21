@@ -8,4 +8,11 @@
     <string name="zeroone_version_summary"><xliff:g id="version" example="17">%1$s</xliff:g> · <xliff:g id="build_date" example="30 November 2026">%2$s</xliff:g></string>
     <string name="zeroone_state_on">Aktif</string>
     <string name="zeroone_state_off">Mati</string>
+
+    <!-- Battery: charging history shortcut -->
+    <string name="zeroone_charging_history_title">Riwayat pengisian</string>
+    <string name="zeroone_charging_history_summary">Pantau daya watt, suhu baterai, dan durasi pengisian</string>
+    <string name="zeroone_charging_history_summary_last">Terakhir: puncak %1$s · %2$s · %3$d mnt</string>
+    <string name="zeroone_charging_history_summary_live">Sedang mengisi · puncak %1$s · %2$s · %3$d mnt</string>
+    <string name="zeroone_charging_history_keywords">pengisian, cas, riwayat, watt, daya, suhu, baterai, termal</string>
 </resources>

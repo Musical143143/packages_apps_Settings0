@@ -76,6 +76,14 @@
 
     <com.android.settingslib.widget.UntitledPreferenceCategory
         android:key="charging_category">
+        <!-- Charging history -->
+        <Preference
+            android:key="zeroone_charging_history"
+            android:title="@string/zeroone_charging_history_title"
+            android:summary="@string/zeroone_charging_history_summary"
+            settings:keywords="@string/zeroone_charging_history_keywords"
+            settings:controller="com.android.settings.fuelgauge.ChargingHistoryPreferenceController" />
+
         <!-- Charging control -->
         <lineageos.preference.LineagePartsPreference
             android:key="charging_control"
