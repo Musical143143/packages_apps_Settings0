@@ -179,4 +179,48 @@ public class AvatarViewMixin implements LifecycleObserver {
             return null;
         }
     }
+
+    /** Loads the Google account photo if the system Google account provider offers one. */
+    public static Bitmap loadGoogleAvatar(Context context) {
+        try {
+            if (!hasAnyAccount(context)) {
+                return null;
+            }
+            final String authority = queryProviderAuthorityFor(context);
+            if (TextUtils.isEmpty(authority)) {
+                return null;
+            }
+            final Bundle bundle = readAccountDataFrom(context, authority);
+            return bundle == null ? null : bundle.getParcelable(KEY_AVATAR_BITMAP, Bitmap.class);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Could not load Google account avatar", e);
+            return null;
+        }
+    }
+
+    private static boolean hasAnyAccount(Context context) {
+        final Account[] accounts = FeatureFactory.getFeatureFactory().getAccountFeatureProvider()
+                .getAccounts(context);
+        return (accounts != null) && (accounts.length > 0);
+    }
+
+    private static Bundle readAccountDataFrom(Context context, String authority) {
+        final Uri uri = new Uri.Builder().scheme(ContentResolver.SCHEME_CONTENT)
+                .authority(authority)
+                .build();
+        return context.getContentResolver().call(
+                uri, METHOD_GET_ACCOUNT_AVATAR, null /* arg */, null /* extras */);
+    }
+
+    private static String queryProviderAuthorityFor(Context context) {
+        final List<ResolveInfo> providers =
+                context.getPackageManager().queryIntentContentProviders(INTENT_GET_ACCOUNT_DATA,
+                        PackageManager.MATCH_SYSTEM_ONLY);
+        if (providers.size() == 1) {
+            return providers.get(0).providerInfo.authority;
+        } else {
+            Log.w(TAG, "The size of the provider is " + providers.size());
+            return null;
+        }
+    }
 }

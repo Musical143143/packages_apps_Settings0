@@ -104,6 +104,10 @@ public class SettingsHomepageActivity extends FragmentActivity implements
     private static final long HOMEPAGE_LOADING_TIMEOUT_MS = 300;
 
     private TopLevelSettings mMainFragment;
+    // Opt-in Lunaris-style customizable homepage. Off by default; the ZeroOne homepage is used
+    // unless the lunaris_homepage_enabled system setting is 1.
+    private ComposeHomepageController mComposeController;
+    private boolean mUseComposeHomepage;
     private View mHomepageView;
     private View mSuggestionView;
     private CategoryMixin mCategoryMixin;
@@ -152,6 +156,9 @@ public class SettingsHomepageActivity extends FragmentActivity implements
      * to avoid the flicker caused by the suggestion suddenly appearing/disappearing.
      */
     public void showHomepageWithSuggestion(boolean showSuggestion) {
+        if (mUseComposeHomepage) {
+            return;
+        }
         if (mAllowUpdateSuggestion) {
             Log.i(TAG, "showHomepageWithSuggestion: " + showSuggestion);
             mAllowUpdateSuggestion = false;
@@ -247,6 +254,14 @@ public class SettingsHomepageActivity extends FragmentActivity implements
             return;
         }
 
+        mUseComposeHomepage = ComposeHomepageController.isComposeHomepageEnabled(this);
+        if (mUseComposeHomepage) {
+            mComposeController = new ComposeHomepageController(this);
+            mMainFragment = mComposeController.onCreate(getHighlightMenuKey());
+            enableTaskLocaleOverride();
+            return;
+        }
+
         setupEdgeToEdge();
         setContentView(R.layout.settings_homepage_container);
 
@@ -303,6 +318,9 @@ public class SettingsHomepageActivity extends FragmentActivity implements
     protected void onStart() {
         ((SettingsApplication) getApplication()).setHomeActivity(this);
         super.onStart();
+        if (mUseComposeHomepage && mComposeController != null) {
+            mComposeController.onStart();
+        }
         if (mIsEmbeddingActivityEnabled) {
             final SplitController splitController = SplitController.getInstance(this);
             mSplitControllerAdapter = new SplitControllerCallbackAdapter(splitController);
@@ -312,9 +330,20 @@ public class SettingsHomepageActivity extends FragmentActivity implements
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (mUseComposeHomepage && mComposeController != null) {
+            mComposeController.onResume();
+        }
+    }
+
+    @Override
     protected void onStop() {
         super.onStop();
         mAllowUpdateSuggestion = true;
+        if (mUseComposeHomepage && mComposeController != null) {
+            mComposeController.onStop();
+        }
         if (mSplitControllerAdapter != null && mCallback != null) {
             mSplitControllerAdapter.removeSplitListener(mCallback);
             mCallback = null;
@@ -408,6 +437,9 @@ public class SettingsHomepageActivity extends FragmentActivity implements
     }
 
     private void updateHomepageUI() {
+        if (mUseComposeHomepage) {
+            return;
+        }
         final boolean newTwoPaneState = ActivityEmbeddingUtils.isAlreadyEmbedded(this);
         if (mIsTwoPane != newTwoPaneState) {
             mIsTwoPane = newTwoPaneState;

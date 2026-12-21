@@ -341,4 +341,14 @@
             android:title="@string/display_vr_pref_title"
             android:fragment="com.android.settings.display.VrDisplayPreferencePicker"/>
     </PreferenceCategory>
+    <PreferenceCategory
+        android:key="category_lunaris_homepage"
+        android:title="@string/lunaris_homepage_category_title">
+
+        <SwitchPreferenceCompat
+            android:key="lunaris_homepage_toggle"
+            android:title="@string/lunaris_homepage_toggle_title"
+            android:summary="@string/lunaris_homepage_toggle_summary" />
+    </PreferenceCategory>
+
 </PreferenceScreen>
