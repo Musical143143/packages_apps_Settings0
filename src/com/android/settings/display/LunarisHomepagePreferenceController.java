@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 package com.android.settings.display;
-package com.android.settings.display;
 
 import android.content.Context;
 import android.provider.Settings;
