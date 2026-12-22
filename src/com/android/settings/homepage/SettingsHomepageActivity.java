@@ -256,6 +256,11 @@ public class SettingsHomepageActivity extends FragmentActivity implements
 
         mUseComposeHomepage = ComposeHomepageController.isComposeHomepageEnabled(this);
         if (mUseComposeHomepage) {
+            // These are set up after the early return below in the classic path; the
+            // fragments need them (DashboardFragment registers on the CategoryMixin).
+            getLifecycle().addObserver(new HideNonSystemOverlayMixin(this));
+            mCategoryMixin = new CategoryMixin(this);
+            getLifecycle().addObserver(mCategoryMixin);
             mComposeController = new ComposeHomepageController(this);
             mMainFragment = mComposeController.onCreate(getHighlightMenuKey());
             enableTaskLocaleOverride();
