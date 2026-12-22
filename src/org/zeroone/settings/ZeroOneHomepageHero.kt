@@ -1319,7 +1319,7 @@ private fun ZeroOneHeroSlashedZeroMark(
 }
 
 @Composable
-private fun ZeroOneHubJoinedCard(
+internal fun ZeroOneHubJoinedCard(
     joinedTop: Boolean,
     onClick: () -> Unit,
 ) {

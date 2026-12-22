@@ -66,6 +66,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import org.zeroone.customizations.compose.theme.ZeroOneTheme
+import org.zeroone.settings.ZeroOneHubJoinedCard
+import org.zeroone.settings.ZeroOneHubLink
 import com.android.settings.R
 import com.android.settings.accounts.AvatarViewMixin
 import com.android.settings.widget.setSettingsContent
@@ -348,6 +350,18 @@ fun SettingsHomepageScreen(
                     horizontalArrangement = Arrangement.spacedBy(GRID_TILE_SPACING),
                     verticalArrangement = Arrangement.spacedBy(GRID_TILE_SPACING),
                 ) {
+                    if (!editing) {
+                        // The ZeroOne Hub card is drawn by the classic homepage hero, which the
+                        // customizable homepage does not use, so draw it here.
+                        item(key = "zeroone_hub", span = { GridItemSpan(maxLineSpan) }) {
+                            ZeroOneHubJoinedCard(
+                                joinedTop = false,
+                                onClick = {
+                                    runCatching { context.startActivity(ZeroOneHubLink.intent(null)) }
+                                },
+                            )
+                        }
+                    }
                     cells.forEach { cell ->
                         item(key = cell.key, span = { GridItemSpan(cell.span) }) {
                             val dragged = reorderState.draggingKey == cell.key
