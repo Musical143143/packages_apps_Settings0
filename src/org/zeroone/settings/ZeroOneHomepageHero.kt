@@ -122,6 +122,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -1323,9 +1326,19 @@ internal fun ZeroOneHubJoinedCard(
     joinedTop: Boolean,
     onClick: () -> Unit,
     iconSlot: (@Composable () -> Unit)? = null,
+    rgbBorder: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val isDark = isSystemInDarkTheme()
+    val rgbPhase = rememberInfiniteTransition(label = "zeroOneHubRgb").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 4000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "zeroOneHubRgbPhase",
+    )
     val container = if (isDark) colors.surfaceContainerHigh else colors.surfaceContainerLowest
     val shape = if (joinedTop) {
         RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 28.dp, bottomEnd = 28.dp)
@@ -1341,6 +1354,7 @@ internal fun ZeroOneHubJoinedCard(
         color = container,
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (rgbBorder) Modifier.zeroOneHubRgbBorder(shape, isDark) { rgbPhase.value } else Modifier)
             .semantics { contentDescription = "$title, $summary" },
     ) {
         Row(
@@ -1395,6 +1409,48 @@ internal fun ZeroOneHubJoinedCard(
                 modifier = Modifier.size(20.dp),
             )
         }
+    }
+}
+
+private val ZeroOneHubRgbPalette = listOf(
+    Color(0xFFFF5F6D),
+    Color(0xFFFFC371),
+    Color(0xFF47E891),
+    Color(0xFF3FA9FF),
+    Color(0xFFB36BFF),
+    Color(0xFFFF5F6D),
+)
+
+/**
+ * Animated RGB outline for the ZeroOne Hub card. Colours are slightly deepened in light mode so
+ * the outline keeps contrast against the light card; dark mode uses the bright palette.
+ */
+private fun Modifier.zeroOneHubRgbBorder(
+    shape: Shape,
+    isDark: Boolean,
+    phase: () -> Float,
+): Modifier = this.drawWithCache {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val strokeWidth = 2.dp.toPx()
+    val palette = if (isDark) {
+        ZeroOneHubRgbPalette
+    } else {
+        ZeroOneHubRgbPalette.map { lerp(it, Color.Black, 0.12f) }
+    }
+    onDrawWithContent {
+        drawContent()
+        val width = size.width
+        val shift = phase() * width
+        drawOutline(
+            outline = outline,
+            brush = Brush.linearGradient(
+                colors = palette,
+                start = Offset(shift, 0f),
+                end = Offset(shift + width, 0f),
+                tileMode = TileMode.Repeated,
+            ),
+            style = Stroke(width = strokeWidth),
+        )
     }
 }
 
