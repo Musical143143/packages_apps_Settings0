@@ -288,7 +288,7 @@ fun SettingsHomepageScreen(
     val saveEdits: () -> Unit = {
         store.save(layout)
         // Hide the edit button once changes are applied; long-press the search bar to bring it back.
-        HomepageEditButtonState.setVisible(false)
+        HomepageEditButtonState.setButtonVisible(false)
         leaveEditMode()
     }
 
@@ -691,7 +691,7 @@ private fun ChromeContent(
         ChromeKind.TOP_SEARCH -> PinnedSearchBar(
             hint = searchHint,
             onClick = { if (!editing) onSearchClick() },
-            onLongClick = { if (!editing) HomepageEditButtonState.setVisible(true) },
+            onLongClick = { if (!editing) HomepageEditButtonState.setButtonVisible(true) },
             modifier = modifier.fillMaxWidth(),
             elevated = false,
         )
@@ -760,7 +760,7 @@ private fun BottomChrome(
                     PinnedSearchBar(
                         hint = searchHint,
                         onClick = onSearchClick,
-                        onLongClick = { HomepageEditButtonState.setVisible(true) },
+                        onLongClick = { HomepageEditButtonState.setButtonVisible(true) },
                         glass = glass,
                         modifier = Modifier.weight(1f),
                     )
@@ -805,7 +805,7 @@ internal object HomepageEditButtonState {
         }
     }
 
-    fun setVisible(value: Boolean) {
+    fun setButtonVisible(value: Boolean) {
         visible = value
         val app = appContext ?: return
         try {
