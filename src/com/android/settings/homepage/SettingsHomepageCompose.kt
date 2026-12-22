@@ -103,7 +103,7 @@ private sealed class HomepageCell(val key: String, val span: Int) {
     class Break(val layoutKey: String) : HomepageCell(reorderCellKey(layoutKey), 2)
 }
 
-private enum class ChromeKind { HEADER, STYLE_PANEL, TOP_SEARCH, SEARCH_BREAK, HIDDEN_TRAY }
+private enum class ChromeKind { HEADER, STYLE_PANEL, TOP_SEARCH, SEARCH_BREAK, ZEROONE_HUB, HIDDEN_TRAY }
 
 private sealed class ColorTarget {
 
@@ -133,6 +133,9 @@ private fun buildCells(
         if (layout.searchBarBreak) {
             cells += HomepageCell.Chrome(ChromeKind.SEARCH_BREAK)
         }
+    }
+    if (!editing) {
+        cells += HomepageCell.Chrome(ChromeKind.ZEROONE_HUB)
     }
     if (editing) {
         cells += HomepageCell.Chrome(ChromeKind.STYLE_PANEL)
@@ -354,18 +357,6 @@ fun SettingsHomepageScreen(
                     horizontalArrangement = Arrangement.spacedBy(GRID_TILE_SPACING),
                     verticalArrangement = Arrangement.spacedBy(GRID_TILE_SPACING),
                 ) {
-                    if (!editing) {
-                        // The ZeroOne Hub card is drawn by the classic homepage hero, which the
-                        // customizable homepage does not use, so draw it here.
-                        item(key = "zeroone_hub", span = { GridItemSpan(maxLineSpan) }) {
-                            ZeroOneHubJoinedCard(
-                                joinedTop = false,
-                                onClick = {
-                                    runCatching { context.startActivity(ZeroOneHubLink.intent(null)) }
-                                },
-                            )
-                        }
-                    }
                     cells.forEach { cell ->
                         item(key = cell.key, span = { GridItemSpan(cell.span) }) {
                             val dragged = reorderState.draggingKey == cell.key
@@ -702,6 +693,16 @@ private fun ChromeContent(
             modifier = modifier,
             label = "Below search bar",
         )
+
+        ChromeKind.ZEROONE_HUB -> {
+            val context = LocalContext.current
+            ZeroOneHubJoinedCard(
+                joinedTop = false,
+                onClick = {
+                    runCatching { context.startActivity(ZeroOneHubLink.intent(null)) }
+                },
+            )
+        }
 
         ChromeKind.HIDDEN_TRAY -> HiddenTray(
             items = layout.hiddenOrder().mapNotNull { key ->
