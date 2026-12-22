@@ -134,9 +134,6 @@ private fun buildCells(
             cells += HomepageCell.Chrome(ChromeKind.SEARCH_BREAK)
         }
     }
-    if (!editing) {
-        cells += HomepageCell.Chrome(ChromeKind.ZEROONE_HUB)
-    }
     if (editing) {
         cells += HomepageCell.Chrome(ChromeKind.STYLE_PANEL)
     }
@@ -184,6 +181,19 @@ private fun buildCells(
         cells += HomepageCell.Chrome(ChromeKind.HIDDEN_TRAY)
     } else {
         while (cells.lastOrNull() is HomepageCell.Break) cells.removeAt(cells.lastIndex)
+        // The ZeroOne Hub card goes directly below the Google card. If the Google card is
+        // hidden or missing, it stays just below the header and search bar.
+        val hub = HomepageCell.Chrome(ChromeKind.ZEROONE_HUB)
+        val googleIndex = cells.indexOfFirst { cell ->
+            when (cell) {
+                is HomepageCell.Entry -> cell.item.key == KEY_GOOGLE
+                is HomepageCell.Group -> cell.entries.any { it.key == KEY_GOOGLE }
+                else -> false
+            }
+        }
+        val fallbackIndex = cells.indexOfFirst { it !is HomepageCell.Chrome }
+            .let { if (it < 0) cells.size else it }
+        cells.add(if (googleIndex >= 0) googleIndex + 1 else fallbackIndex, hub)
     }
     return cells
 }
