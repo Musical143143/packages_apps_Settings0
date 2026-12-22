@@ -16,6 +16,7 @@
 package com.android.settings.homepage
 
 import android.graphics.Bitmap
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -211,6 +212,7 @@ fun SettingsHomepageScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    HomepageEditButtonState.load(context)
     val haptics = LocalHapticFeedback.current
     val defaultTitle = stringResource(R.string.settings_label)
 
@@ -285,6 +287,8 @@ fun SettingsHomepageScreen(
     }
     val saveEdits: () -> Unit = {
         store.save(layout)
+        // Hide the edit button once changes are applied; long-press the search bar to bring it back.
+        HomepageEditButtonState.setVisible(false)
         leaveEditMode()
     }
 
@@ -687,6 +691,7 @@ private fun ChromeContent(
         ChromeKind.TOP_SEARCH -> PinnedSearchBar(
             hint = searchHint,
             onClick = { if (!editing) onSearchClick() },
+            onLongClick = { if (!editing) HomepageEditButtonState.setVisible(true) },
             modifier = modifier.fillMaxWidth(),
             elevated = false,
         )
@@ -755,20 +760,61 @@ private fun BottomChrome(
                     PinnedSearchBar(
                         hint = searchHint,
                         onClick = onSearchClick,
+                        onLongClick = { HomepageEditButtonState.setVisible(true) },
                         glass = glass,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(10.dp))
-                    EditModeButton(onClick = onEnterEditMode, glass = glass)
+                    if (HomepageEditButtonState.visible) {
+                        Spacer(Modifier.width(10.dp))
+                        EditModeButton(onClick = onEnterEditMode, glass = glass)
+                    }
                 }
 
                 else -> {
                     Spacer(Modifier.weight(1f))
-                    EditModeButton(onClick = onEnterEditMode)
+                    if (HomepageEditButtonState.visible) {
+                        EditModeButton(onClick = onEnterEditMode)
+                    }
                 }
             }
         }
         Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+    }
+}
+
+/**
+ * Whether the pencil (edit) button is shown. Persisted; hidden after a save and shown again by a
+ * long-press on the search bar.
+ */
+internal object HomepageEditButtonState {
+    private const val PREFS = "lunaris_homepage"
+    private const val KEY_VISIBLE = "edit_button_visible"
+    private var appContext: Context? = null
+
+    var visible by mutableStateOf(true)
+        private set
+
+    fun load(context: Context) {
+        if (appContext != null) return
+        val app = context.applicationContext
+        appContext = app
+        visible = try {
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_VISIBLE, true)
+        } catch (e: RuntimeException) {
+            true
+        }
+    }
+
+    fun setVisible(value: Boolean) {
+        visible = value
+        val app = appContext ?: return
+        try {
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_VISIBLE, value)
+                .apply()
+        } catch (e: RuntimeException) {
+            // Preference write failed; the in-memory state still applies for this session.
+        }
     }
 }
 

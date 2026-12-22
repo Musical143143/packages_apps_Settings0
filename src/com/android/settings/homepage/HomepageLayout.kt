@@ -63,15 +63,32 @@ enum class TileSize(val width: TileWidth, val height: TileHeight) {
 
 enum class SearchBarPosition { TOP, BOTTOM, INLINE, HIDDEN }
 enum class IconStyle { ACCENT, PLAIN, FILLED }
-enum class IconShape { CIRCLE, ARROW, PILL, TRIANGLE, GEM, COOKIE_4, COOKIE_6, CLOVER_4 }
+enum class IconShape {
+    CIRCLE, ARROW, PILL, TRIANGLE, GEM, COOKIE_4, COOKIE_6, CLOVER_4,
+    STAR, HEXAGON, DIAMOND, OCTAGON, SQUIRCLE,
+}
 enum class IconPosition { START, END }
 enum class ChevronStyle {
     PLAIN,
     CONTAINED,
     HIDDEN,
+    FILLED_ARROW,
+    CONTAINED_FILLED_ARROW,
+    DOWN,
+    CONTAINED_DOWN,
+    DOT,
 }
 
-enum class CornerStyle(val radius: Dp) { SOFT(16.dp), ROUNDED(24.dp), PILL(32.dp) }
+enum class CornerStyle(val radius: Dp) {
+    SOFT(16.dp),
+    ROUNDED(24.dp),
+    PILL(32.dp),
+    SHARP(0.dp),
+    SUBTLE(8.dp),
+    COMPACT(12.dp),
+    LARGE(36.dp),
+    XL(44.dp),
+}
 
 enum class DividerStyle {
     NONE,
@@ -80,6 +97,11 @@ enum class DividerStyle {
     FULL,
     THICK,
     SPLIT,
+    THIN,
+    SHORT,
+    DOTTED,
+    DASHED,
+    FADE,
 }
 
 enum class HeaderSize { LARGE, COMPACT }

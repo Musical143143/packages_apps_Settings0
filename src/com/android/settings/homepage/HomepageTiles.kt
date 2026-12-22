@@ -24,7 +24,10 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,11 +40,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -60,13 +66,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -140,6 +151,11 @@ internal fun IconShape.containerShape(): Shape = when (this) {
     IconShape.COOKIE_4 -> MaterialShapes.Cookie4Sided.toShape()
     IconShape.COOKIE_6 -> MaterialShapes.Cookie6Sided.toShape()
     IconShape.CLOVER_4 -> MaterialShapes.Clover4Leaf.toShape()
+    IconShape.STAR -> polygonShape(sides = 5, innerRatio = 0.5f)
+    IconShape.HEXAGON -> polygonShape(sides = 6)
+    IconShape.DIAMOND -> polygonShape(sides = 4)
+    IconShape.OCTAGON -> polygonShape(sides = 8)
+    IconShape.SQUIRCLE -> RoundedCornerShape(percent = 30)
 }
 
 @Composable
@@ -510,6 +526,55 @@ internal fun HomepageDivider(
         )
 
         DividerStyle.SPLIT -> Unit
+
+        DividerStyle.THIN -> HorizontalDivider(
+            thickness = 0.5.dp,
+            color = scheme.outlineVariant.copy(alpha = 0.4f),
+        )
+
+        DividerStyle.SHORT -> HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 48.dp),
+            color = scheme.outlineVariant.copy(alpha = 0.4f),
+        )
+
+        DividerStyle.DOTTED -> Canvas(modifier = Modifier.fillMaxWidth().height(2.dp)) {
+            val dotRadius = 1.dp.toPx()
+            val step = 6.dp.toPx()
+            var x = dotRadius
+            while (x < size.width) {
+                drawCircle(
+                    color = scheme.outlineVariant,
+                    radius = dotRadius,
+                    center = Offset(x, size.height / 2f),
+                )
+                x += step
+            }
+        }
+
+        DividerStyle.DASHED -> Canvas(modifier = Modifier.fillMaxWidth().height(2.dp)) {
+            drawLine(
+                color = scheme.outlineVariant,
+                start = Offset(0f, size.height / 2f),
+                end = Offset(size.width, size.height / 2f),
+                strokeWidth = 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(12.dp.toPx(), 8.dp.toPx())),
+            )
+        }
+
+        DividerStyle.FADE -> Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            scheme.outlineVariant.copy(alpha = 0.6f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
+        ) {}
     }
 }
 
@@ -549,17 +614,62 @@ private fun TileSummary(
     )
 }
 
+/**
+ * Regular polygon (or star when [innerRatio] < 1) inscribed in the shape's bounds. Built with
+ * GenericShape so it does not depend on any MaterialShapes name.
+ */
+private fun polygonShape(sides: Int, rotationDeg: Float = -90f, innerRatio: Float = 1f): Shape =
+    GenericShape { size, _ ->
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val outer = minOf(size.width, size.height) / 2f
+        val star = innerRatio < 1f
+        val count = if (star) sides * 2 else sides
+        for (i in 0 until count) {
+            val radius = if (star && i % 2 == 1) outer * innerRatio else outer
+            val angle = Math.toRadians((rotationDeg + i * 360.0 / count))
+            val x = cx + radius * cos(angle).toFloat()
+            val y = cy + radius * sin(angle).toFloat()
+            if (i == 0) moveTo(x, y) else lineTo(x, y)
+        }
+        close()
+    }
+
 @Composable
 private fun Chevron(style: ChevronStyle, size: Dp = 24.dp) {
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    val contained = style == ChevronStyle.CONTAINED ||
+        style == ChevronStyle.CONTAINED_FILLED_ARROW ||
+        style == ChevronStyle.CONTAINED_DOWN
     val glyph: @Composable () -> Unit = {
-        Icon(
-            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(size),
-        )
+        when (style) {
+            ChevronStyle.DOT -> Box(
+                modifier = Modifier
+                    .size(size / 4)
+                    .clip(CircleShape)
+                    .background(tint),
+            ) {}
+            ChevronStyle.FILLED_ARROW, ChevronStyle.CONTAINED_FILLED_ARROW -> Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(size),
+            )
+            ChevronStyle.DOWN, ChevronStyle.CONTAINED_DOWN -> Icon(
+                imageVector = Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(size),
+            )
+            else -> Icon(
+                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(size),
+            )
+        }
     }
-    if (style == ChevronStyle.CONTAINED) {
+    if (contained) {
         Box(
             modifier = Modifier
                 .size(size + CHEVRON_CONTAINER_PADDING * 2)
@@ -637,6 +747,7 @@ private fun SearchBarBody(size: TileSize, hint: String) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun PinnedSearchBar(
     hint: String,
@@ -644,6 +755,7 @@ internal fun PinnedSearchBar(
     modifier: Modifier = Modifier,
     elevated: Boolean = true,
     glass: HomepageGlassBackdrop? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(SEARCH_BAR_RADIUS)
     Surface(
@@ -662,7 +774,13 @@ internal fun PinnedSearchBar(
                 }
             )
             .clip(shape)
-            .clickable(onClick = onClick),
+            .then(
+                if (onLongClick != null) {
+                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                } else {
+                    Modifier.clickable(onClick = onClick)
+                }
+            ),
         shape = shape,
         color = if (glass != null) Color.Transparent else MaterialTheme.colorScheme.surfaceBright,
         border = BorderStroke(

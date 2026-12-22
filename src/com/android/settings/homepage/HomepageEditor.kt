@@ -1229,6 +1229,11 @@ internal fun IconShape.displayName(): String = when (this) {
     IconShape.COOKIE_4 -> "Cookie 4"
     IconShape.COOKIE_6 -> "Cookie 6"
     IconShape.CLOVER_4 -> "Clover"
+    IconShape.STAR -> "Star"
+    IconShape.HEXAGON -> "Hexagon"
+    IconShape.DIAMOND -> "Diamond"
+    IconShape.OCTAGON -> "Octagon"
+    IconShape.SQUIRCLE -> "Squircle"
 }
 
 internal fun IconPosition.displayName(): String = when (this) {
@@ -1240,12 +1245,22 @@ internal fun ChevronStyle.displayName(): String = when (this) {
     ChevronStyle.PLAIN -> "Plain"
     ChevronStyle.CONTAINED -> "On a circle"
     ChevronStyle.HIDDEN -> "Hidden"
+    ChevronStyle.FILLED_ARROW -> "Filled arrow"
+    ChevronStyle.CONTAINED_FILLED_ARROW -> "Filled arrow on a circle"
+    ChevronStyle.DOWN -> "Down"
+    ChevronStyle.CONTAINED_DOWN -> "Down on a circle"
+    ChevronStyle.DOT -> "Dot"
 }
 
 internal fun CornerStyle.displayName(): String = when (this) {
     CornerStyle.SOFT -> "Soft"
     CornerStyle.ROUNDED -> "Rounded"
     CornerStyle.PILL -> "Pill"
+    CornerStyle.SHARP -> "Sharp"
+    CornerStyle.SUBTLE -> "Subtle"
+    CornerStyle.COMPACT -> "Compact"
+    CornerStyle.LARGE -> "Large"
+    CornerStyle.XL -> "Extra large"
 }
 
 internal fun DividerStyle.displayName(): String = when (this) {
@@ -1255,6 +1270,11 @@ internal fun DividerStyle.displayName(): String = when (this) {
     DividerStyle.FULL -> "Full"
     DividerStyle.THICK -> "Thick"
     DividerStyle.SPLIT -> "Split cards"
+    DividerStyle.THIN -> "Thin"
+    DividerStyle.SHORT -> "Short"
+    DividerStyle.DOTTED -> "Dotted"
+    DividerStyle.DASHED -> "Dashed"
+    DividerStyle.FADE -> "Fade"
 }
 
 internal fun HeaderSize.displayName(): String = when (this) {
