@@ -1,0 +1,87 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.settings.homepage
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import java.util.Calendar
+
+/** Time-of-day greetings for the customizable homepage header. */
+internal object HomepageGreetings {
+
+    private val morning = listOf(
+        "Good morning ☀️", "Rise and shine 🌅", "Morning, sunshine 🌞", "Top of the morning 🍵",
+        "Hello, early bird 🐦", "Fresh start today 🌱", "Have a bright morning ✨",
+        "Good morning, let's go 🚀", "Coffee time, friend ☕", "A new day begins 🌄",
+        "Sunny start ahead 🌤️", "Morning vibes only 🌼", "Wakey wakey 🥐",
+        "Hope your morning is great 🌷", "Good morning, champ 💪", "Dawn of a good day 🌅",
+        "Stretch and smile 🧘", "Morning glow 🌞", "Breakfast is ready 🍳",
+        "Start strong today 🏃", "Warm morning wishes 🌻", "Lovely morning 🌸",
+        "Good morning, star ⭐", "Shine bright this morning 💫", "Make today count 📅",
+    )
+
+    private val afternoon = listOf(
+        "Good afternoon ☀️", "Hope your day is going well 🌤️", "Afternoon, superstar 🌟",
+        "Lunch break vibes 🥗", "Keep up the great work 💼", "Halfway through the day ⏳",
+        "Sunny afternoon 🌞", "Afternoon energy boost ⚡", "Hope lunch was tasty 🍱",
+        "Stay hydrated, friend 💧", "Afternoon, go get it 🎯", "Good afternoon, champ 🏆",
+        "Smooth afternoon ahead 🌊", "Take a short break 🪴", "You're doing great 👏",
+        "Afternoon focus mode 🧠", "Chill afternoon 🍃", "Keep the momentum 🚴",
+        "Mid-day magic ✨", "Hope your day is bright 🌈", "Afternoon smiles 😊",
+        "Good afternoon, legend 🦸", "Sip some tea 🫖", "Brilliant afternoon 💡",
+        "Keep shining 🌻",
+    )
+
+    private val evening = listOf(
+        "Good evening 🌇", "Evening, friend 🌆", "Hope your day was great 🌙",
+        "Golden hour vibes 🌅", "Relax, you earned it 🛋️", "Time to unwind 🧘",
+        "Good evening, champ 🏅", "Dinner time 🍝", "Sunset smiles 🌄",
+        "Evening calm 🕯️", "Well done today 👏", "Cozy evening ahead 🧣",
+        "Enjoy your evening 🎶", "Slow down and breathe 🌿", "Evening, star ⭐",
+        "Hope your evening is lovely 💛", "Time to relax 🛀", "Evening peace ☮️",
+        "Night is coming 🌃", "Good evening, legend 🦉", "Warm evening wishes 🍂",
+        "Sunset glow 🌅", "Put your feet up 🦶", "Great job today 🎉",
+        "Evening, sunshine 🌻",
+    )
+
+    private val night = listOf(
+        "Good night 🌙", "Late night vibes 🌌", "Sweet dreams 💤",
+        "Burning the midnight oil 🕯️", "Night owl mode 🦉", "Rest well tonight 🛏️",
+        "Stars are out ⭐", "Quiet night ahead 🌠", "Time to slow down 😴",
+        "Hope you rest well 🌜", "Night, friend 🌛", "Dream big tonight 💭",
+        "Moonlight mode 🌕", "Calm night ahead 🌃", "Almost bedtime 🛌",
+        "Night brings peace 🕊️", "Good night, champ 🏆", "Late night focus 💻",
+        "Silent night 🤫", "Cozy night in 🍵", "Shh, it's late 🌑",
+        "Sleep tight 🧸", "Nighty night 🌟", "Night, legend 🦸",
+        "Hope tonight is peaceful 🌙",
+    )
+
+    /** Picks a random greeting for the time of day, with its matching emoji. */
+    fun pick(hour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)): String {
+        val pool = when (hour) {
+            in 5..11 -> morning
+            in 12..16 -> afternoon
+            in 17..20 -> evening
+            else -> night
+        }
+        return pool.random()
+    }
+}
+
+/** A random time-of-day greeting, chosen once per composition so it does not flicker. */
+@Composable
+internal fun rememberTimeGreeting(): String = remember { HomepageGreetings.pick() }
