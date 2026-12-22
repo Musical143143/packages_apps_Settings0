@@ -711,6 +711,18 @@ private fun ChromeContent(
                 onClick = {
                     runCatching { context.startActivity(ZeroOneHubLink.intent(null)) }
                 },
+                iconSlot = {
+                    HomepageIcon(
+                        icon = null,
+                        iconRes = R.drawable.ic_zeroone_mark,
+                        style = layout.iconStyle,
+                        tinted = true,
+                        containerSize = 40.dp,
+                        glyphSize = 21.dp,
+                        color = layout.iconColor?.let { Color(it) },
+                        shape = layout.iconShape.containerShape(),
+                    )
+                },
             )
         }
 

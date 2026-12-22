@@ -1322,6 +1322,7 @@ private fun ZeroOneHeroSlashedZeroMark(
 internal fun ZeroOneHubJoinedCard(
     joinedTop: Boolean,
     onClick: () -> Unit,
+    iconSlot: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val isDark = isSystemInDarkTheme()
@@ -1349,19 +1350,23 @@ internal fun ZeroOneHubJoinedCard(
                 .padding(horizontal = 18.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(colors.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_zeroone_mark),
-                    contentDescription = null,
-                    tint = colors.onPrimary,
-                    modifier = Modifier.size(21.dp),
-                )
+            if (iconSlot != null) {
+                iconSlot()
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(colors.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_zeroone_mark),
+                        contentDescription = null,
+                        tint = colors.onPrimary,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
             }
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
