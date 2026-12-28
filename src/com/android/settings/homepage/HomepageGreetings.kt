@@ -87,4 +87,4 @@ internal object HomepageGreetings {
 internal fun rememberTimeGreeting(): String = remember { HomepageGreetings.pick() }
 
 /** Where the greeting sits in the header row: left, centre or right. */
-internal enum class GreetingAlignment { START, CENTER, END }
+enum class GreetingAlignment { START, CENTER, END }
