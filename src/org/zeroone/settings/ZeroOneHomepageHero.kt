@@ -1340,7 +1340,7 @@ internal fun ZeroOneHubJoinedCard(
         shape = shape,
         color = container,
         border = BorderStroke(
-            width = 1.dp,
+            width = 2.dp,
             brush = Brush.linearGradient(
                 colors = listOf(
                     colors.primary.copy(alpha = 0.55f),
