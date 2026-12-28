@@ -712,7 +712,6 @@ private fun ChromeContent(
                 onClick = {
                     runCatching { context.startActivity(ZeroOneHubLink.intent(null)) }
                 },
-                rgbBorder = true,
                 iconSlot = {
                     HomepageIcon(
                         icon = null,
