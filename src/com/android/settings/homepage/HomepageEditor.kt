@@ -785,6 +785,7 @@ internal fun AppearancePanel(
     defaultTitle: String,
     onLayout: (HomepageLayout) -> Unit,
     onPickIconColor: () -> Unit,
+    onPickHubColor: () -> Unit,
     onPickIconShape: () -> Unit,
     onPickAvatarShape: () -> Unit,
     onAddBreak: () -> Unit,
@@ -929,6 +930,36 @@ internal fun AppearancePanel(
                                 onLayout(layout.copy(header = layout.header.copy(greetingAlignment = it)))
                             },
                         )
+                        ChipOptions(
+                            options = GreetingFonts.indices.toList(),
+                            selected = layout.header.greetingFont,
+                            labelOf = { GreetingFonts[it].label },
+                            onSelect = { onLayout(layout.copy(header = layout.header.copy(greetingFont = it))) },
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Greeting size",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            StepButton(label = "−") {
+                                onLayout(layout.copy(header = layout.header.copy(
+                                    greetingSp = (layout.header.greetingSp - 2).coerceAtLeast(10),
+                                )))
+                            }
+                            Text(
+                                text = "${layout.header.greetingSp} sp",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                            StepButton(label = "+") {
+                                onLayout(layout.copy(header = layout.header.copy(
+                                    greetingSp = (layout.header.greetingSp + 2).coerceAtMost(28),
+                                )))
+                            }
+                        }
                     }
 
                     SectionLabel("Tiles")
@@ -953,6 +984,15 @@ internal fun AppearancePanel(
                         inheritedFrom = "theme accent",
                         onClick = onPickIconColor,
                         onReset = { onLayout(layout.resetIconColor()) },
+                    )
+                    ColorRow(
+                        label = "ZeroOne Hub colour",
+                        color = layout.hubColor?.let { Color(it) }
+                            ?: MaterialTheme.colorScheme.surfaceContainerLowest,
+                        overridden = layout.hubColor != null,
+                        inheritedFrom = "default glass",
+                        onClick = onPickHubColor,
+                        onReset = { onLayout(layout.copy(hubColor = null)) },
                     )
                     val colorOverrides = layout.iconColors.size
                     if (colorOverrides > 0) {
@@ -1300,3 +1340,21 @@ internal fun HeaderSize.displayName(): String = when (this) {
 
 internal fun HomepageLayout.inheritedColorLabel(): String =
     if (iconColor != null) "page colour" else "theme accent"
+
+@Composable
+private fun StepButton(label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}

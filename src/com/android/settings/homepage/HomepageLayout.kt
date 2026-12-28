@@ -112,6 +112,8 @@ data class HeaderConfig(
     val showAvatar: Boolean = true,
     val showGreeting: Boolean = false,
     val greetingAlignment: GreetingAlignment = GreetingAlignment.START,
+    val greetingSp: Int = 14,
+    val greetingFont: Int = 0,
     val size: HeaderSize = HeaderSize.LARGE,
     val avatarShape: IconShape = IconShape.COOKIE_4,
 )
@@ -125,6 +127,7 @@ data class HomepageLayout(
     val themedIcons: Set<String> = emptySet(),
     val wallpaperCards: Set<String> = emptySet(),
     val iconColor: Int? = null,
+    val hubColor: Int? = null,
     val iconColors: Map<String, Int> = emptyMap(),
     val iconShape: IconShape = IconShape.CIRCLE,
     val iconShapes: Map<String, IconShape> = emptyMap(),
@@ -357,6 +360,7 @@ internal object HomepageLayoutJson {
     private const val KEY_SEARCH_BAR = "searchBar"
     private const val KEY_SEARCH_BAR_BREAK = "searchBarBreak"
     private const val KEY_BOTTOM_BAR_GLASS = "bottomBarGlass"
+    private const val KEY_HUB_COLOR = "hubColor"
     private const val KEY_SHOW_SUMMARIES = "showSummaries"
     private const val KEY_ICON_STYLE = "iconStyle"
     private const val KEY_ICON_COLOR = "iconColor"
@@ -374,6 +378,8 @@ internal object HomepageLayoutJson {
     private const val KEY_SHOW_AVATAR = "showAvatar"
     private const val KEY_SHOW_GREETING = "showGreeting"
     private const val KEY_GREETING_ALIGNMENT = "greetingAlignment"
+    private const val KEY_GREETING_SP = "greetingSp"
+    private const val KEY_GREETING_FONT = "greetingFont"
     private const val KEY_HEADER_SIZE = "size"
     private const val KEY_AVATAR_SHAPE = "avatarShape"
 
@@ -399,12 +405,15 @@ internal object HomepageLayoutJson {
             put(KEY_SHOW_AVATAR, layout.header.showAvatar)
             put(KEY_SHOW_GREETING, layout.header.showGreeting)
             put(KEY_GREETING_ALIGNMENT, layout.header.greetingAlignment.name)
+            put(KEY_GREETING_SP, layout.header.greetingSp)
+            put(KEY_GREETING_FONT, layout.header.greetingFont)
             put(KEY_HEADER_SIZE, layout.header.size.name)
             put(KEY_AVATAR_SHAPE, layout.header.avatarShape.name)
         })
         put(KEY_SEARCH_BAR, layout.searchBar.name)
         put(KEY_SEARCH_BAR_BREAK, layout.searchBarBreak)
         put(KEY_BOTTOM_BAR_GLASS, layout.bottomBarGlass)
+        layout.hubColor?.let { put(KEY_HUB_COLOR, it) }
         put(KEY_SHOW_SUMMARIES, layout.showSummaries)
         put(KEY_ICON_STYLE, layout.iconStyle.name)
         layout.iconColor?.let { put(KEY_ICON_COLOR, it) }
@@ -441,6 +450,7 @@ internal object HomepageLayoutJson {
                 searchBar = enumOr(json.optString(KEY_SEARCH_BAR), fallback.searchBar),
                 searchBarBreak = json.optBoolean(KEY_SEARCH_BAR_BREAK, fallback.searchBarBreak),
                 bottomBarGlass = json.optBoolean(KEY_BOTTOM_BAR_GLASS, fallback.bottomBarGlass),
+                hubColor = json.optArgb(KEY_HUB_COLOR, fallback.hubColor),
                 showSummaries = json.optBoolean(KEY_SHOW_SUMMARIES, fallback.showSummaries),
                 iconStyle = enumOr(json.optString(KEY_ICON_STYLE), fallback.iconStyle),
                 iconColor = json.optArgb(KEY_ICON_COLOR, fallback.iconColor),
@@ -513,6 +523,8 @@ internal object HomepageLayoutJson {
                 optString(KEY_GREETING_ALIGNMENT),
                 fallback.greetingAlignment,
             ),
+            greetingSp = optInt(KEY_GREETING_SP, fallback.greetingSp).coerceIn(10, 28),
+            greetingFont = optInt(KEY_GREETING_FONT, fallback.greetingFont).coerceIn(0, 19),
             size = enumOr(optString(KEY_HEADER_SIZE), fallback.size),
             avatarShape = enumOr(optString(KEY_AVATAR_SHAPE), fallback.avatarShape),
         )

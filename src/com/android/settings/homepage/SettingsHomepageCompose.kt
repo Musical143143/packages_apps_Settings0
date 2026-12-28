@@ -109,6 +109,8 @@ private sealed class ColorTarget {
 
     object Page : ColorTarget()
 
+    object Hub : ColorTarget()
+
     class Entry(val key: String) : ColorTarget()
 }
 
@@ -389,6 +391,7 @@ fun SettingsHomepageScreen(
                                     onSearchClick = onSearchClick,
                                     onLayout = { layout = it },
                                     onPickIconColor = { colorTarget = ColorTarget.Page },
+                                    onPickHubColor = { colorTarget = ColorTarget.Hub },
                                     onPickIconShape = { shapeTarget = ShapeTarget.Page },
                                     onPickAvatarShape = { shapeTarget = ShapeTarget.Avatar },
                                     onAddBreak = { layout = layout.appendSeparator() },
@@ -554,6 +557,18 @@ fun SettingsHomepageScreen(
                 onDismiss = { colorTarget = null },
             )
 
+            colorTarget is ColorTarget.Hub -> ColorPickerSheet(
+                title = "ZeroOne Hub colour",
+                initial = layout.hubColor?.let { Color(it) },
+                themeColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                onPick = { layout = layout.copy(hubColor = it.toArgb()) },
+                onReset = {
+                    layout = layout.copy(hubColor = null)
+                    colorTarget = null
+                },
+                onDismiss = { colorTarget = null },
+            )
+
             colorEntry != null -> {
                 val key = colorEntry.key
                 key(key) {
@@ -661,6 +676,7 @@ private fun ChromeContent(
     onSearchClick: () -> Unit,
     onLayout: (HomepageLayout) -> Unit,
     onPickIconColor: () -> Unit,
+    onPickHubColor: () -> Unit,
     onPickIconShape: () -> Unit,
     onPickAvatarShape: () -> Unit,
     onAddBreak: () -> Unit,
@@ -684,6 +700,7 @@ private fun ChromeContent(
             defaultTitle = defaultTitle,
             onLayout = onLayout,
             onPickIconColor = onPickIconColor,
+            onPickHubColor = onPickHubColor,
             onPickIconShape = onPickIconShape,
             onPickAvatarShape = onPickAvatarShape,
             onAddBreak = onAddBreak,
@@ -713,6 +730,7 @@ private fun ChromeContent(
                 onClick = {
                     runCatching { context.startActivity(ZeroOneHubLink.intent(null)) }
                 },
+                tint = layout.hubColor?.let { Color(it) },
                 iconSlot = {
                     HomepageIcon(
                         icon = null,

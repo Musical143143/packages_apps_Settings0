@@ -5,6 +5,7 @@
 
 package org.zeroone.settings
 
+import androidx.compose.ui.draw.shadow
 import android.app.settings.SettingsEnums
 import android.content.Context
 import android.content.Intent
@@ -1324,6 +1325,7 @@ internal fun ZeroOneHubJoinedCard(
     joinedTop: Boolean,
     onClick: () -> Unit,
     iconSlot: (@Composable () -> Unit)? = null,
+    tint: Color? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val isDark = isSystemInDarkTheme()
@@ -1335,25 +1337,40 @@ internal fun ZeroOneHubJoinedCard(
     val title = stringResource(R.string.zeroone_home_hub_title)
     val summary = stringResource(R.string.zeroone_home_hub_summary)
 
-    // Frosted glass: a translucent tint with a brighter top sheen, so the page shows through.
-    // Light mode uses a white sheen; dark mode uses a faint one so the glass stays subtle.
-    val glassFill = Brush.verticalGradient(
-        colors = if (isDark) {
-            listOf(
-                Color.White.copy(alpha = 0.10f),
-                colors.surfaceContainerHigh.copy(alpha = 0.55f),
-            )
-        } else {
-            listOf(
-                Color.White.copy(alpha = 0.72f),
-                colors.surfaceContainerLowest.copy(alpha = 0.58f),
-            )
-        },
-    )
+    // Frosted glass: a translucent fill with a bright top sheen so the page shows through.
+    // A chosen hub colour tints the glass; without one it uses the neutral surface.
+    val glassFill = if (tint != null) {
+        Brush.verticalGradient(
+            colors = listOf(
+                lerp(tint, Color.White, 0.25f).copy(alpha = if (isDark) 0.40f else 0.55f),
+                tint.copy(alpha = if (isDark) 0.30f else 0.42f),
+            ),
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = if (isDark) {
+                listOf(
+                    Color.White.copy(alpha = 0.10f),
+                    colors.surfaceContainerHigh.copy(alpha = 0.55f),
+                )
+            } else {
+                listOf(
+                    Color.White.copy(alpha = 0.72f),
+                    colors.surfaceContainerLowest.copy(alpha = 0.58f),
+                )
+            },
+        )
+    }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .shadow(
+                elevation = if (isDark) 10.dp else 8.dp,
+                shape = shape,
+                ambientColor = Color.Black.copy(alpha = if (isDark) 0.6f else 0.18f),
+                spotColor = Color.Black.copy(alpha = if (isDark) 0.6f else 0.22f),
+            )
             .clip(shape)
             .background(glassFill, shape)
             .border(

@@ -16,6 +16,9 @@
 
 package com.android.settings.homepage
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import java.util.Calendar
@@ -88,3 +91,38 @@ internal fun rememberTimeGreeting(): String = remember { HomepageGreetings.pick(
 
 /** Where the greeting sits in the header row: left, centre or right. */
 enum class GreetingAlignment { START, CENTER, END }
+
+/** One choice in the greeting font list: a font family with a weight and style. */
+internal data class GreetingFont(
+    val label: String,
+    val family: FontFamily,
+    val fontWeight: FontWeight,
+    val fontStyle: FontStyle,
+)
+
+/**
+ * The 20 greeting font choices. These use the five built-in families with different weights and
+ * styles; more distinct typefaces need font files bundled with Settings.
+ */
+internal val GreetingFonts: List<GreetingFont> = listOf(
+    GreetingFont("Default", FontFamily.Default, FontWeight.Normal, FontStyle.Normal),
+    GreetingFont("Default Light", FontFamily.Default, FontWeight.Light, FontStyle.Normal),
+    GreetingFont("Default Medium", FontFamily.Default, FontWeight.Medium, FontStyle.Normal),
+    GreetingFont("Default Bold", FontFamily.Default, FontWeight.Bold, FontStyle.Normal),
+    GreetingFont("Default Black", FontFamily.Default, FontWeight.Black, FontStyle.Normal),
+    GreetingFont("Default Italic", FontFamily.Default, FontWeight.Normal, FontStyle.Italic),
+    GreetingFont("Default Light Italic", FontFamily.Default, FontWeight.Light, FontStyle.Italic),
+    GreetingFont("Sans Serif", FontFamily.SansSerif, FontWeight.Normal, FontStyle.Normal),
+    GreetingFont("Sans Serif Bold", FontFamily.SansSerif, FontWeight.Bold, FontStyle.Normal),
+    GreetingFont("Sans Serif Italic", FontFamily.SansSerif, FontWeight.Normal, FontStyle.Italic),
+    GreetingFont("Serif", FontFamily.Serif, FontWeight.Normal, FontStyle.Normal),
+    GreetingFont("Serif Medium", FontFamily.Serif, FontWeight.Medium, FontStyle.Normal),
+    GreetingFont("Serif Bold", FontFamily.Serif, FontWeight.Bold, FontStyle.Normal),
+    GreetingFont("Serif Italic", FontFamily.Serif, FontWeight.Normal, FontStyle.Italic),
+    GreetingFont("Serif Bold Italic", FontFamily.Serif, FontWeight.Bold, FontStyle.Italic),
+    GreetingFont("Monospace", FontFamily.Monospace, FontWeight.Normal, FontStyle.Normal),
+    GreetingFont("Monospace Bold", FontFamily.Monospace, FontWeight.Bold, FontStyle.Normal),
+    GreetingFont("Monospace Italic", FontFamily.Monospace, FontWeight.Normal, FontStyle.Italic),
+    GreetingFont("Cursive", FontFamily.Cursive, FontWeight.Normal, FontStyle.Normal),
+    GreetingFont("Cursive Bold", FontFamily.Cursive, FontWeight.Bold, FontStyle.Normal),
+)

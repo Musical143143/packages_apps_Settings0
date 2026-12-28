@@ -15,6 +15,7 @@
  */
 package com.android.settings.homepage
 
+import androidx.compose.ui.unit.sp
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -837,6 +838,7 @@ internal fun HomepageHeader(
     greetingAlignment: GreetingAlignment = GreetingAlignment.START,
 ) {
     val compact = config.size == HeaderSize.COMPACT
+    val greetingFont = GreetingFonts[config.greetingFont.coerceIn(0, GreetingFonts.lastIndex)]
     if (!config.showTitle && !config.showAvatar && greeting == null) {
         Spacer(modifier.height(if (compact) 16.dp else 32.dp))
         return
@@ -864,7 +866,12 @@ internal fun HomepageHeader(
             if (greeting != null) {
                 Text(
                     text = greeting,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = config.greetingSp.sp,
+                        fontFamily = greetingFont.family,
+                        fontWeight = greetingFont.fontWeight,
+                        fontStyle = greetingFont.fontStyle,
+                    ),
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
