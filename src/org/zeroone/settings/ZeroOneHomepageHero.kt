@@ -41,6 +41,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -1326,7 +1327,6 @@ internal fun ZeroOneHubJoinedCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val isDark = isSystemInDarkTheme()
-    val container = if (isDark) colors.surfaceContainerHigh else colors.surfaceContainerLowest
     val shape = if (joinedTop) {
         RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 28.dp, bottomEnd = 28.dp)
     } else {
@@ -1335,22 +1335,41 @@ internal fun ZeroOneHubJoinedCard(
     val title = stringResource(R.string.zeroone_home_hub_title)
     val summary = stringResource(R.string.zeroone_home_hub_summary)
 
-    Surface(
-        onClick = onClick,
-        shape = shape,
-        color = container,
-        border = BorderStroke(
-            width = 2.dp,
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    colors.primary.copy(alpha = 0.55f),
-                    colors.tertiary.copy(alpha = 0.35f),
-                    colors.primary.copy(alpha = 0.55f),
-                ),
-            ),
-        ),
+    // Frosted glass: a translucent tint with a brighter top sheen, so the page shows through.
+    // Light mode uses a white sheen; dark mode uses a faint one so the glass stays subtle.
+    val glassFill = Brush.verticalGradient(
+        colors = if (isDark) {
+            listOf(
+                Color.White.copy(alpha = 0.10f),
+                colors.surfaceContainerHigh.copy(alpha = 0.55f),
+            )
+        } else {
+            listOf(
+                Color.White.copy(alpha = 0.72f),
+                colors.surfaceContainerLowest.copy(alpha = 0.58f),
+            )
+        },
+    )
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(shape)
+            .background(glassFill, shape)
+            .border(
+                border = BorderStroke(
+                    width = 2.dp,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            colors.primary.copy(alpha = 0.55f),
+                            colors.tertiary.copy(alpha = 0.35f),
+                            colors.primary.copy(alpha = 0.55f),
+                        ),
+                    ),
+                ),
+                shape = shape,
+            )
+            .clickable(onClick = onClick)
             .semantics { contentDescription = "$title, $summary" },
     ) {
         Row(

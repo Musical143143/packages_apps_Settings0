@@ -69,6 +69,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
@@ -833,6 +834,7 @@ internal fun HomepageHeader(
     avatarBitmap: Bitmap?,
     onAvatarClick: () -> Unit,
     modifier: Modifier = Modifier,
+    greetingAlignment: GreetingAlignment = GreetingAlignment.START,
 ) {
     val compact = config.size == HeaderSize.COMPACT
     if (!config.showTitle && !config.showAvatar && greeting == null) {
@@ -851,7 +853,14 @@ internal fun HomepageHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = when (greetingAlignment) {
+                GreetingAlignment.START -> Alignment.Start
+                GreetingAlignment.CENTER -> Alignment.CenterHorizontally
+                GreetingAlignment.END -> Alignment.End
+            },
+        ) {
             if (greeting != null) {
                 Text(
                     text = greeting,
@@ -859,6 +868,11 @@ internal fun HomepageHeader(
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    textAlign = when (greetingAlignment) {
+                        GreetingAlignment.START -> TextAlign.Start
+                        GreetingAlignment.CENTER -> TextAlign.Center
+                        GreetingAlignment.END -> TextAlign.End
+                    },
                 )
                 Spacer(Modifier.height(2.dp))
             }
