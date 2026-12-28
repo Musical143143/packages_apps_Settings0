@@ -668,13 +668,12 @@ private fun ChromeContent(
     modifier: Modifier = Modifier,
 ) {
     val timeGreeting = rememberTimeGreeting()
-    val greetingAlignment = rememberGreetingAlignment()
     when (kind) {
         ChromeKind.HEADER -> HomepageHeader(
             config = layout.header,
             title = layout.header.customTitle ?: defaultTitle,
             greeting = timeGreeting.takeIf { layout.header.showGreeting },
-            greetingAlignment = greetingAlignment,
+            greetingAlignment = layout.header.greetingAlignment,
             avatarBitmap = avatarBitmap,
             onAvatarClick = { if (!editing) onAvatarClick() },
             modifier = modifier,

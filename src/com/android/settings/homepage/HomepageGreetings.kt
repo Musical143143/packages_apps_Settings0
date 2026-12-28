@@ -88,8 +88,3 @@ internal fun rememberTimeGreeting(): String = remember { HomepageGreetings.pick(
 
 /** Where the greeting sits in the header row: left, centre or right. */
 internal enum class GreetingAlignment { START, CENTER, END }
-
-/** A random greeting position, chosen once per composition so it does not jump around. */
-@Composable
-internal fun rememberGreetingAlignment(): GreetingAlignment =
-    remember { GreetingAlignment.values().random() }

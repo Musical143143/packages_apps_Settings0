@@ -914,6 +914,22 @@ internal fun AppearancePanel(
                             onLayout(layout.copy(header = layout.header.copy(showGreeting = it)))
                         },
                     )
+                    if (layout.header.showGreeting) {
+                        ChipOptions(
+                            options = GreetingAlignment.values().toList(),
+                            selected = layout.header.greetingAlignment,
+                            labelOf = {
+                                when (it) {
+                                    GreetingAlignment.START -> "Left"
+                                    GreetingAlignment.CENTER -> "Centre"
+                                    GreetingAlignment.END -> "Right"
+                                }
+                            },
+                            onSelect = {
+                                onLayout(layout.copy(header = layout.header.copy(greetingAlignment = it)))
+                            },
+                        )
+                    }
 
                     SectionLabel("Tiles")
                     SwitchRow(

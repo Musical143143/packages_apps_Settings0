@@ -111,6 +111,7 @@ data class HeaderConfig(
     val customTitle: String? = null,
     val showAvatar: Boolean = true,
     val showGreeting: Boolean = false,
+    val greetingAlignment: GreetingAlignment = GreetingAlignment.START,
     val size: HeaderSize = HeaderSize.LARGE,
     val avatarShape: IconShape = IconShape.COOKIE_4,
 )
@@ -372,6 +373,7 @@ internal object HomepageLayoutJson {
     private const val KEY_CUSTOM_TITLE = "customTitle"
     private const val KEY_SHOW_AVATAR = "showAvatar"
     private const val KEY_SHOW_GREETING = "showGreeting"
+    private const val KEY_GREETING_ALIGNMENT = "greetingAlignment"
     private const val KEY_HEADER_SIZE = "size"
     private const val KEY_AVATAR_SHAPE = "avatarShape"
 
@@ -396,6 +398,7 @@ internal object HomepageLayoutJson {
             layout.header.customTitle?.let { put(KEY_CUSTOM_TITLE, it) }
             put(KEY_SHOW_AVATAR, layout.header.showAvatar)
             put(KEY_SHOW_GREETING, layout.header.showGreeting)
+            put(KEY_GREETING_ALIGNMENT, layout.header.greetingAlignment.name)
             put(KEY_HEADER_SIZE, layout.header.size.name)
             put(KEY_AVATAR_SHAPE, layout.header.avatarShape.name)
         })
@@ -506,6 +509,10 @@ internal object HomepageLayoutJson {
             customTitle = title,
             showAvatar = optBoolean(KEY_SHOW_AVATAR, fallback.showAvatar),
             showGreeting = optBoolean(KEY_SHOW_GREETING, fallback.showGreeting),
+            greetingAlignment = enumOr(
+                optString(KEY_GREETING_ALIGNMENT),
+                fallback.greetingAlignment,
+            ),
             size = enumOr(optString(KEY_HEADER_SIZE), fallback.size),
             avatarShape = enumOr(optString(KEY_AVATAR_SHAPE), fallback.avatarShape),
         )
